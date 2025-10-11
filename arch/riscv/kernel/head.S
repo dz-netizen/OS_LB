@@ -8,6 +8,8 @@
 
 #define KERNEL_STACK		0x50500000
 
+.extern main 
+
 .section ".entry_function","ax"
 ENTRY(_start)
   /* Mask all interrupts */
@@ -15,6 +17,29 @@ ENTRY(_start)
   csrw CSR_SIP, zero
 
   /* TODO: [p1-task2] clear BSS for flat non-ELF images */
+
+/* clear BSS */
+
+	la t0,__bss_start
+	la t1,__BSS_END__
+	li t2,0
+
+L_clear_bss:
+	bge t0,t1,L_clear_bss_done
+	sb t2,0(t0)
+	addi t0,t0,1
+	j L_clear_bss
+
+L_clear_bss_done:
+
+/* set stack point */
+
+la sp,KERNEL_STACK
+
+/* jump to main */
+la a0,0
+la a1,0
+jal main
 
 
   /* TODO: [p1-task2] setup C environment */

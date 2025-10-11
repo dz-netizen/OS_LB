@@ -7,4 +7,6 @@
 #define BIOS_SDWRITE 10
 #define BIOS_SDREAD 11
 
+#define BLOCK_ID 1
+
 #endif // _ASM_BIOS_DEF_H

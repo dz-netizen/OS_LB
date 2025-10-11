@@ -121,16 +121,21 @@ static void create_image(int nfiles, char *files[])
         }
 
         /* write padding bytes */
-        /**
+        /*
          * TODO:
          * 1. [p1-task3] do padding so that the kernel and every app program
          *  occupies the same number of sectors
          * 2. [p1-task4] only padding bootblock is allowed!
          */
-        if (strcmp(*files, "bootblock") == 0) {
+        
+	if (strcmp(*files, "bootblock") == 0) {
             write_padding(img, &phyaddr, SECTOR_SIZE);
         }
-
+	
+	//[p1-task3] 
+	if(fidx!=0){
+		write_padding(img,&phyaddr,(1+fidx*15)*SECTOR_SIZE);
+	}
         fclose(fp);
         files++;
     }
@@ -215,6 +220,26 @@ static void write_img_info(int nbytes_kernel, task_info_t *taskinfo,
 {
     // TODO: [p1-task3] & [p1-task4] write image info to some certain places
     // NOTE: os size, infomation about app-info sector(s) ...
+	
+	// write kernel_sectors
+	int kernel_sectors=NBYTES2SEC(nbytes_kernel);
+	fwrite(&kernel_sectors,sizeof(int),1,img);
+
+/*
+size_t 
+fwrite (
+    const void *ptr,    //要写入数据的起始地址
+    size_t size,        //每个元素的字节大小
+    size_t nmemb,       //元素个数
+    FILE *stream        //文件指针
+);
+*/	
+	//write task num
+	fwrite(&tasknum,sizeof(short),1,img);
+	
+	
+	
+
 }
 
 /* print an error message and exit */
