@@ -220,11 +220,12 @@ static void write_img_info(int nbytes_kernel, task_info_t *taskinfo,
 {
     // TODO: [p1-task3] & [p1-task4] write image info to some certain places
     // NOTE: os size, infomation about app-info sector(s) ...
-	
+	fseek(img,SECTOR_SIZE-4,SEEK_SET);
 	// write kernel_sectors
 	int kernel_sectors=NBYTES2SEC(nbytes_kernel);
-	fwrite(&kernel_sectors,sizeof(int),1,img);
-
+	
+	fwrite(&kernel_sectors,sizeof(short),1,img);
+	
 /*
 size_t 
 fwrite (

@@ -27,9 +27,8 @@ main:
 	li a7,BIOS_SDREAD
 	li a0,kernel
 	li t1,os_size_loc
-	lb a1,0(t1)
-	addi a1,a1,-1
-	li a2,BLOCK_ID
+	lh a1,0(t1)
+	li a2,1
 	jal bios_func_entry
 
 	// TODO: [p1-task4] load task-related arguments and pass them to kernel

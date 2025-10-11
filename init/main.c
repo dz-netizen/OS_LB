@@ -5,7 +5,6 @@
 #include <os/string.h>
 #include <os/loader.h>
 #include <type.h>
-
 #define VERSION_BUF 50
 
 int version = 2; // version must between 0 and 9
@@ -75,9 +74,8 @@ int main(void)
 
     bios_putstr("Hello OS!\n\r");
     bios_putstr(buf);
-/*
 	// [p1-task2]
-	volatile int int_bios_getchar;
+/*	volatile int int_bios_getchar;
 	while(1){
 		int_bios_getchar=port_read_ch();
 		while(int_bios_getchar==-1){
@@ -86,7 +84,6 @@ int main(void)
 		port_write_ch(int_bios_getchar);
 	}
 */
-
     // TODO: Load tasks by either task id [p1-task3] or task name [p1-task4],
     //   and then execute them.
 	
@@ -99,15 +96,15 @@ int main(void)
 		
 		while(1){
 			ch=port_read_ch();
-			while(ch=='-1'){
+			while(ch==-1){
 				ch=port_read_ch();
 			}
 			if(ch=='\n'||ch=='\r'){
 				break;
 			}
-			if(ch<='9'||ch>='0'){
+			if(ch>'9'||ch<'0'){
 				legal_flag=0;
-				bios_putstr("wrong input");
+				bios_putstr("wrong input\n");
 				break;
 			}
 			task_id=task_id*10+ch-'0';
@@ -115,13 +112,14 @@ int main(void)
 		// unsigned long task_num=*(TASK_MEM_BASE+
 		//if(legal_flag==1&&task<
 		if(legal_flag==1){
-			bios_putstr("task begin");
+			bios_putstr("task begin\n");
 			entry_addr=load_task_img(task_id);
 			void (*entry_func)()=(void(*))entry_addr;
 			(*entry_func)();
-			bios_putstr("task end");
+			bios_putstr("task end\n");
 		}
-	}	
+	}
+	
     // Infinite while loop, where CPU stays in a low-power state (QAQQQQQQQQQQQ)
     while (1)
     {
