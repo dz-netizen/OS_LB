@@ -109,8 +109,11 @@ int main(void)
 			}
 			task_id=task_id*10+ch-'0';
 		}
-		// unsigned long task_num=*(TASK_MEM_BASE+
-		//if(legal_flag==1&&task<
+		 unsigned long task_num=*(unsigned short*)0x502001fa;
+		if(legal_flag==1&&task_id>=task_num){
+			legal_flag=0;
+			bios_putstr("task id out of range\n");
+		}
 		if(legal_flag==1){
 			bios_putstr("task begin\n");
 			entry_addr=load_task_img(task_id);
