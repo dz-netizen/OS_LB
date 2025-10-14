@@ -19,7 +19,10 @@
 
 /* TODO: [p1-task4] design your own task_info_t */
 typedef struct {
-
+	char taskname[32]; 
+	uint64_t taskid;  
+	uint64_t offset_bytes; //offset in image
+	uint64_t size_bytes;	
 } task_info_t;
 
 #define TASK_MAXNUM 16
@@ -94,6 +97,11 @@ static void create_image(int nfiles, char *files[])
     for (int fidx = 0; fidx < nfiles; ++fidx) {
 
         int taskidx = fidx - 2;
+		
+	    // initialize
+		if (taskidx >= 0) {
+    		memset(&taskinfo[taskidx], 0, sizeof(taskinfo[taskidx]));
+		}
 
         /* open input file */
         fp = fopen(*files, "r");
@@ -102,7 +110,17 @@ static void create_image(int nfiles, char *files[])
         /* read ELF header */
         read_ehdr(&ehdr, fp);
         printf("0x%04lx: %s\n", ehdr.e_entry, *files);
-
+		
+		// save task info
+	   if(taskidx >= 0){
+            int len = strlen(*files);
+            for(int i=0;i<len;++i){
+                taskinfo[taskidx].taskname[i]=(*files)[i];
+            }
+            taskinfo[taskidx].taskname[len]='\n';
+            taskinfo[taskidx].taskid=taskidx;
+            taskinfo[taskidx].offset_bytes=phyaddr;
+        }
         /* for each program header */
         for (int ph = 0; ph < ehdr.e_phnum; ph++) {
 
@@ -127,15 +145,18 @@ static void create_image(int nfiles, char *files[])
          *  occupies the same number of sectors
          * 2. [p1-task4] only padding bootblock is allowed!
          */
-        
-	if (strcmp(*files, "bootblock") == 0) {
+        if(taskidx >= 0){
+            taskinfo[taskidx].size_bytes=phyaddr-taskinfo[taskidx].offset_bytes;
+        }
+	    if (strcmp(*files, "bootblock") == 0) {
             write_padding(img, &phyaddr, SECTOR_SIZE);
         }
 	
 	//[p1-task3] 
-	if(fidx!=0){
+/*	if(fidx!=0){
 		write_padding(img,&phyaddr,(1+fidx*15)*SECTOR_SIZE);
 	}
+*/
         fclose(fp);
         files++;
     }
@@ -229,7 +250,13 @@ static void write_img_info(int nbytes_kernel, task_info_t *taskinfo,
 	
 	// write kernel_sectors
 	fwrite(&kernel_sectors,sizeof(short),1,img);
-	
+
+	fseek(img, SECTOR_SIZE * (1 + kernel_sectors), SEEK_SET);
+
+    // write taskinfo
+    for (int i = 0; i < tasknum; i++) {
+        fwrite(&taskinfo[i], sizeof(task_info_t), 1, img);
+    }
 /*
 size_t 
 fwrite (

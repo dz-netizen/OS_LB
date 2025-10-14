@@ -39,6 +39,20 @@ static void init_task_info(void)
 {
     // TODO: [p1-task4] Init 'tasks' array via reading app-info sector
     // NOTE: You need to get some related arguments from bootblock first
+
+    unsigned short task_num = *(unsigned short*)0x502001fa;
+
+    unsigned short kernel_sectors = *(unsigned short*)0x502001fc;
+    unsigned long app_info_addr = (unsigned long)tasks;   // 内存缓冲区
+    unsigned int app_info_block_id = 1 + kernel_sectors;  // app-info 起始块
+    unsigned int num_blocks = 1;                          
+
+    bios_sd_read(app_info_addr, num_blocks, app_info_block_id);
+	
+    bios_putstr("tasks:\n");
+    for (int i = 0; i < task_num; i++) {
+        bios_putstr(tasks[i].taskname); 
+    }	
 }
 
 /************************************************************/
@@ -86,7 +100,7 @@ int main(void)
 */
     // TODO: Load tasks by either task id [p1-task3] or task name [p1-task4],
     //   and then execute them.
-	
+/*	
 	//[p1-task3]
 	while(1){
 		volatile unsigned task_id=0;
@@ -122,7 +136,45 @@ int main(void)
 			bios_putstr("task end\n");
 		}
 	}
+*/
+while (1) {
+    char taskname[32] = {0};      
+    int idx = 0;
+    int ch;
+
+    bios_putstr("Enter task name: ");
+    // read
+    while (1) {
+        ch = port_read_ch();
+        while (ch == -1) {
+            ch = port_read_ch();
+        }
+
+        if (ch == '\n' || ch == '\r') {
+            taskname[idx] = '\n';
+			taskname[idx+1]='\0';
+            break;
+        }
+
+        if (idx < 31) {             // 防止溢出
+            taskname[idx++] = (char)ch;
+        }
+    }
+	bios_putstr(taskname);
+    // load
+    bios_putstr("task begin\n");
+    uint64_t entry_addr = load_task_img(taskname);
 	
+    if (entry_addr != 0) {
+        void (*entry_func)() = (void (*)())entry_addr;
+        entry_func();          // 执行任务
+    } else {
+        bios_putstr("task not found\n");
+    }
+
+    bios_putstr("task end\n");
+}
+
     // Infinite while loop, where CPU stays in a low-power state (QAQQQQQQQQQQQ)
     while (1)
     {
