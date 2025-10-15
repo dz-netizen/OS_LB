@@ -12,6 +12,7 @@
 #define SECTOR_SIZE 512
 #define BOOT_LOADER_SIG_OFFSET 0x1fe
 #define OS_SIZE_LOC (BOOT_LOADER_SIG_OFFSET - 2)
+#define APP_INFO_ADDR_LOC (BOOT_LOADER_SIG_OFFSET - 10)
 #define BOOT_LOADER_SIG_1 0x55
 #define BOOT_LOADER_SIG_2 0xaa
 
@@ -45,7 +46,7 @@ static uint32_t get_memsz(Elf64_Phdr phdr);
 static void write_segment(Elf64_Phdr phdr, FILE *fp, FILE *img, int *phyaddr);
 static void write_padding(FILE *img, int *phyaddr, int new_phyaddr);
 static void write_img_info(int nbytes_kernel, task_info_t *taskinfo,
-                           short tasknum, FILE *img);
+                           short tasknum, FILE *img,int * phyaddr);
 
 int main(int argc, char **argv)
 {
@@ -151,6 +152,7 @@ static void create_image(int nfiles, char *files[])
 	    if (strcmp(*files, "bootblock") == 0) {
             write_padding(img, &phyaddr, SECTOR_SIZE);
         }
+			
 	
 	//[p1-task3] 
 /*	if(fidx!=0){
@@ -160,7 +162,7 @@ static void create_image(int nfiles, char *files[])
         fclose(fp);
         files++;
     }
-    write_img_info(nbytes_kernel, taskinfo, tasknum, img);
+    write_img_info(nbytes_kernel, taskinfo, tasknum, img,&phyaddr);
 
     fclose(img);
 }
@@ -237,11 +239,16 @@ static void write_padding(FILE *img, int *phyaddr, int new_phyaddr)
 }
 
 static void write_img_info(int nbytes_kernel, task_info_t *taskinfo,
-                           short tasknum, FILE * img)
+                           short tasknum, FILE * img,int * phyaddr )
 {
     // TODO: [p1-task3] & [p1-task4] write image info to some certain places
     // NOTE: os size, infomation about app-info sector(s) ...
-	fseek(img,SECTOR_SIZE-6,SEEK_SET);
+	fseek(img, SECTOR_SIZE-14, SEEK_SET);
+	int info_size = sizeof(task_info_t)*tasknum;
+	fwrite(phyaddr, 4, 1, img);
+	fwrite(&info_size, 4, 1, img);
+	
+//	fseek(img,SECTOR_SIZE-6,SEEK_SET);
 	
 	//write task num
 	fwrite(&tasknum,sizeof(short),1,img);
@@ -251,7 +258,7 @@ static void write_img_info(int nbytes_kernel, task_info_t *taskinfo,
 	// write kernel_sectors
 	fwrite(&kernel_sectors,sizeof(short),1,img);
 
-	fseek(img, SECTOR_SIZE * (1 + kernel_sectors), SEEK_SET);
+	fseek(img,*phyaddr, SEEK_SET);
 
     // write taskinfo
     for (int i = 0; i < tasknum; i++) {

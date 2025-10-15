@@ -41,15 +41,19 @@ static void init_task_info(void)
     // NOTE: You need to get some related arguments from bootblock first
 
     unsigned short task_num = *(unsigned short*)0x502001fa;
-
+	unsigned int  info_phyaddr=*(unsigned int*)0x502001f2;
+	unsigned int  info_size=*(unsigned int*)0x502001f6;
     unsigned short kernel_sectors = *(unsigned short*)0x502001fc;
-    unsigned long app_info_addr = (unsigned long)tasks;   // 内存缓冲区
-    unsigned int app_info_block_id = 1 + kernel_sectors;  // app-info 起始块
-    unsigned int num_blocks = 1;                          
+    unsigned int app_info_block_id =info_phyaddr/512;  // app-info 起始块
+    unsigned int num_blocks = NBYTES2SEC(info_phyaddr+info_size)-app_info_block_id;                          
+	uint8_t buffer[num_blocks * SECTOR_SIZE];
 
-    bios_sd_read(app_info_addr, num_blocks, app_info_block_id);
-	
-    bios_putstr("tasks:\n");
+    bios_sd_read((uint64_t)buffer, num_blocks, app_info_block_id);
+    
+	uint8_t *tmp = (uint8_t *)((uint64_t)buffer + info_phyaddr - app_info_block_id * SECTOR_SIZE);
+    memcpy((uint8_t *)tasks, tmp, info_size);
+    
+	bios_putstr("tasks:\n");
     for (int i = 0; i < task_num; i++) {
         bios_putstr(tasks[i].taskname); 
     }	
