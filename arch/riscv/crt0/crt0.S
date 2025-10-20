@@ -24,14 +24,14 @@ L_clear_bss_done:
 
     /* TODO: [p1-task3] enter main function */
 
-	addi	sp,sp,-4
+	addi	sp,sp,-8
 	sw		ra,0(sp)
 	
 	jal		main
 	
 	lw		ra,0(sp)
 	
-	addi	sp,sp,4
+	addi	sp,sp,8
 
 	ret	
     /* TODO: [p1-task3] finish task and return to the kernel, replace this in p3-task2! */
