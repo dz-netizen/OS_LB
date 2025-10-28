@@ -42,16 +42,23 @@ uint64_t load_task_img(char * taskname)
     uint64_t num_sectors = NBYTES2SEC(size_bytes);
 
     bios_sd_read(entryaddr, num_sectors, sector_id);
-	
-	uint64_t block_offset = offset_bytes%SECTOR_SIZE;
+  	uint64_t block_offset = offset_bytes%SECTOR_SIZE;
 /*
 if (block_offset != 0) {
 		for (uint64_t i = 0; i < size_bytes; i++) {
 			*((char*)(entrypoint + i)) = *((char*)(entrypoint + i + block_offset));	
 		}
 	}
-*/ 
-    return entryaddr+block_offset;
+*/  long from;
+    long to;
+    for(int i=0;i<size_bytes;i++){
+        to=entryaddr+i;
+        from=entryaddr+i+block_offset;
+        char* ptr_to=(char*)to;
+        char* ptr_from=(char*)from;
+        *ptr_to=*ptr_from;
+    }
+    return entryaddr;
 /*
 uintptr_t 
 bios_sd_read(

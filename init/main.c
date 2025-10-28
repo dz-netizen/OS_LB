@@ -27,6 +27,7 @@ extern void ret_from_exception();
 task_info_t tasks[TASK_MAXNUM];
 
 
+
 static void init_jmptab(void)
 {
     volatile long (*(*jmptab))() = (volatile long (*(*))())KERNEL_JMPTAB_BASE;
@@ -45,9 +46,10 @@ static void init_jmptab(void)
     jmptab[MUTEX_INIT]      = (long (*)())do_mutex_lock_init;
     jmptab[MUTEX_ACQ]       = (long (*)())do_mutex_lock_acquire;
     jmptab[MUTEX_RELEASE]   = (long (*)())do_mutex_lock_release;
-
+    
     // TODO: [p2-task1] (S-core) initialize system call table.
-
+    jmptab[WRITE]           = (long (*)())screen_write;
+    jmptab[REFLUSH]         = (long (*)())screen_reflush;
 }
 
 static void init_task_info(void)
@@ -94,16 +96,49 @@ static void init_pcb_stack(
      */
     switchto_context_t *pt_switchto =
         (switchto_context_t *)((ptr_t)pt_regs - sizeof(switchto_context_t));
+	
+	//initialize callee saved register
+	for(int i=0;i<14;i++){
+		pt_switchto->regs[i]=0;
+	}
 
+
+	pcb->kernel_sp=(reg_t) pt_switchto;
+	
+    //set up a fake scene
+	pt_switchto->regs[0]=(reg_t) entry_point;	// return address
+	pt_switchto->regs[1]=(reg_t) pcb->user_sp;			// stack pointer
 }
 
 static void init_pcb(void)
 {
     /* TODO: [p2-task1] load needed tasks and init their corresponding PCB */
+   
+    pid0_pcb.status = TASK_RUNNING;
+    pid0_pcb.list.prev = NULL;
+    pid0_pcb.list.next = NULL;
+    init_pcb_stack(pid0_pcb.kernel_sp, pid0_pcb.user_sp, (uint64_t)ret_from_exception, &pid0_pcb);
 
+    unsigned short task_num = *(unsigned short*)0x502001fa;
+    for(int i=0;i<NUM_MAX_TASK&&i<task_num;i++){
+
+        pcb[i].pid=i+1;
+		pcb[i].kernel_sp = allocKernelPage(1)+PAGE_SIZE;
+        pcb[i].user_sp   = allocUserPage(1)+PAGE_SIZE;
+        pcb[i].status    = TASK_READY;
+        pcb[i].cursor_x  =0;
+        pcb[i].cursor_y  =0;
+        pcb[i].wakeup_time=0; 
+
+        uint64_t entry_addr = load_task_img(tasks[i].taskname);
+        init_pcb_stack(pcb[i].kernel_sp,pcb[i].user_sp,entry_addr,pcb+i);
+        
+        list_add_task(&ready_queue,&(pcb[i].list));
+
+	}
 
     /* TODO: [p2-task1] remember to initialize 'current_running' */
-
+    current_running = &pid0_pcb;
 }
 
 static void init_syscall(void)
@@ -122,7 +157,7 @@ int main(void)
 
     // Init Process Control Blocks |•'-'•) ✧
     init_pcb();
-    printk("> [INIT] PCB initialization succeeded.\n");
+    printk(">> [INIT] PCB initialization succeeded.\n");
 
     // Read CPU frequency (｡•ᴗ-)_
     time_base = bios_read_fdt(TIMEBASE);
@@ -142,13 +177,12 @@ int main(void)
     // Init screen (QAQ)
     init_screen();
     printk("> [INIT] SCREEN initialization succeeded.\n");
-
+    
+//    enable_preempt();
     // TODO: [p2-task4] Setup timer interrupt and enable all interrupt globally
     // NOTE: The function of sstatus.sie is different from sie's
     
 
-    bios_putstr("Hello OS!\n\r");
-    bios_putstr(buf);
 	// [p1-task2]
 /*	volatile int int_bios_getchar;
 	while(1){
@@ -199,6 +233,7 @@ int main(void)
 		}
 	}
 */
+    /*
 while (1) {
     char taskname[32] = {0};      
     int idx = 0;
@@ -235,8 +270,7 @@ while (1) {
     }
 
     bios_putstr("task end\n");
-}
-
+}*/
     // Infinite while loop, where CPU stays in a low-power state (QAQQQQQQQQQQQ)
     while (1)
     {
@@ -244,7 +278,6 @@ while (1) {
         do_scheduler();
 
         // If you do preemptive scheduling, they're used to enable CSR_SIE and wfi
-        // enable_preempt();
         // asm volatile("wfi");
     }
 

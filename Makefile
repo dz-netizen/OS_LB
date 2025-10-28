@@ -49,7 +49,7 @@ QEMU_LOG_FILE   = $(DIR_OSLAB)/oslab-log.txt
 QEMU_OPTS       = -nographic -machine virt -m 256M -kernel $(UBOOT) -bios none \
                      -drive if=none,format=raw,id=image,file=${ELF_IMAGE} \
                      -device virtio-blk-device,drive=image \
-                     -monitor telnet::45454,server,nowait -serial mon:stdio \
+                     -monitor telnet::45455,server,nowait -serial mon:stdio \
                      -D $(QEMU_LOG_FILE) -d oslab
 QEMU_DEBUG_OPT  = -s -S
 

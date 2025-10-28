@@ -49,7 +49,7 @@ int main(void)
                 printf("%s", plane3);
                 // sys_yield();
                 // for (int j=0;j<200000;j++); // wait
-                if (remain_length) remain_length--;
+               if (remain_length) remain_length--;
                 sys_set_sche_workload(remain_length);
             }
         }

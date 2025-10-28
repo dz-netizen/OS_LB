@@ -51,5 +51,18 @@ typedef list_node_t list_head;
 #define LIST_HEAD(name) struct list_node name = {&(name), &(name)}
 
 /* TODO: [p2-task1] implement your own list API */
+static inline void list_add_task(list_node_t* prev,list_node_t* cur){
+   cur->prev=prev;
+   cur->next=prev->next;
+   prev->next->prev=cur;
+   prev->next=cur;
+}
 
+static inline void list_delete_task(list_node_t* cur){
+    if(cur!=NULL&&cur->next!=NULL){ 
+        cur->prev->next=cur->next;
+        cur->next->prev=cur->prev;
+        cur->next=cur->prev=NULL;
+    }
+}
 #endif
