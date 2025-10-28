@@ -1,290 +1,287 @@
-TODO：请在此完成你自己项目的“说明书”。
-# Project1:
+## 简易内核实现
+
+### 任务一 
+
+了解操作系统中进程的管理和系统调用，实现进程控制块、进程切换、非抢 占式调度。 
+
+### Design Review
+
+ – switch_to函数的工作机制是怎样的？是如何支持 两个进程的上下文切换的?
+
+– 你在初始化PCB和内核栈时需要做哪些事情？
+
+– 你在switchto_context_t中会保存哪些内容?
+
+– 请介绍你设计的内核调度器(do_scheduler)的工作 流程
+
+**寄存器保存**
 
 
+- 注：ra通常函数调用也需要保存
 
-## 代码框架
+------
 
-```bash
-.
-├── arch
-│   └── riscv
-│       ├── bios
-│       │   └── common.c        # bios功能实现
-│       ├── boot
-│       │   └── bootblock.S     # 启动块，负责加载内核、跳转执行
-│       ├── crt0
-│       │   └── crt0.S          # 初始化堆栈、清空bss段，准备调用 main()
-│       ├── include
-│       │   ├── asm
-│       │   │   └── biosdef.h
-│       │   ├── asm.h           # BIOS 调用号、硬件寄存器等定义
-│       │   ├── common.h
-│       │   └── csr.h
-│       └── kernel
-│           └── head.S          # 内核入口汇编文件（设置内核环境，跳转到 C 入口）
-├── build                       # 编译输出目录（目标文件、镜像等）
-├── createimage
-├── include
-│   ├── os
-│   │   ├── kernel.h
-│   │   ├── loader.h
-│   │   ├── sched.h
-│   │   ├── string.h
-│   │   └── task.h
-│   └── type.h
-├── init
-│   └── main.c        # 系统主入口（main函数），负责启动任务、调度等
-├── kernel
-│   └── loader
-│       └── loader.c  # 加载任务镜像、调用 ENTRY_ID 执行任务
-├── Makefile
-├── README.md
-├── riscv.lds
-└── tools
-    └── createimage.c # 生成系统镜像文件的工具程序
+**pbc、trap context 、scheduler context**
+
+```c
+typedef struct pcb
+{
+    /* register context */
+    // NOTE: this order must be preserved, which is defined in regs.h!!
+    reg_t kernel_sp;
+    reg_t user_sp;
+
+    /* previous, next pointer */
+    list_node_t list;
+
+    /* process id */
+    pid_t pid;
+
+    /* BLOCK | READY | RUNNING */
+    task_status_t status;
+
+    /* cursor position */
+    int cursor_x;
+    int cursor_y;
+
+    /* time(seconds) to wake up sleeping PCB */
+    uint64_t wakeup_time;
+
+} pcb_t;
+
+// trap context 
+/* used to save register infomation */
+typedef struct regs_context
+{
+    /* Saved main processor registers.*/
+    reg_t regs[32];
+
+    /* Saved special registers. */
+    reg_t sstatus;
+    reg_t sepc;
+    reg_t sbadaddr;
+    reg_t scause;
+} regs_context_t;
+
+//scheduler context 
+/* used to save register infomation in switch_to */
+typedef struct switchto_context
+{
+    /* Callee saved registers.*/
+    reg_t regs[14];
+} switchto_context_t;
 ```
 
-本实验当前阶段各关键内存/镜像布局（物理地址）说明：
+------
 
-| 区域/符号                       | 物理地址   | 大小 / 说明                              | 产生方式                                               |
-| ------------------------------- | ---------- | ---------------------------------------- | ------------------------------------------------------ |
-| BIOS 功能入口 (bios_func_entry) | 0x50150000 | 固定（课程环境提供）                     | 通过 `jalr` 调用 BIOS API                              |
-| Bootblock (第 0 扇区)           | 0x50200000 | 512B                                     | QEMU/U-Boot 读取到内存并执行                           |
-| os_size_loc                     | 0x502001FC | 2 字节 (uint16, 单位=扇区)               | createimage 在镜像末 4B 中写入，bootblock 用 `lh` 读取 |
-| Kernel 加载基址 (kernel)        | 0x50201000 | 若干扇区（os_size 指定）                 | bootblock 通过 BIOS_SDREAD 搬运                        |
-| `_start` (head.S)               | 0x50201000 | 内核入口 (.entry_function 放在 .text 前) | 链接脚本 `TEXT_START`                                  |
-| 内核栈顶 (KERNEL_STACK)         | 0x50500000 | 向下增长                                 | head.S: `la sp, KERNEL_STACK`                          |
+初始化：
 
-## 任务1：第一个引导块的制作
-
-```bash
-bootblock.S(add  bootloader infomation)
-    ->build(if existed,then skip)
-        ->elf
-            ->createimg
-                ->qemu
-                    ->loadboot
-```
-
-`msg_print_boot`定义：
-
-```
-.data
-msg: .string "It's zhangchaochao's bootloader...\n\r"
-```
-
-调用 BIOS_PUTSTR 功能号，通过 BIOS 打印字符串
-
-```
-    li a7,BIOS_PUTSTR
-    la a0,msg
-    jal bios_func_entry
-
-```
-
-
-
-## 任务2：加载和初始化内存
-
-```bash
-bootblock.S(read kernel code in SD to memory)
-    ->head.S(memory space initialize:clear bss segment / set stack point /jump to main)
-        ->main.c (use API to echo)
-```
-
-将起始于 SD 卡第二个扇区的 kernel 代码段移动至内存并跳转到 kernel：
-
-```
-
-    // TODO: [p1-task2] call BIOS to read kernel in SD card
-
-    li a7,BIOS_SDREAD
-    li a0,kernel
-    li t1,os_size_loc
-    lh a1,0(t1)
-    li a2,1
-    jal bios_func_entry
-
-    li t2,kernel
-    jr t2
-
-```
-
-清空 BSS 段，设置栈指针，跳转到内核 main 函数：
-
-```
-
-/* clear BSS */
-
-    la t0,__bss_start
-    la t1,__BSS_END__
-    li t2,0
-
-L_clear_bss:
-    bge t0,t1,L_clear_bss_done
-    sb t2,0(t0)
-    addi t0,t0,1
-    j L_clear_bss
-
-L_clear_bss_done:
-
-/* set stack point */
-
-la sp,KERNEL_STACK
-
-/* jump to main */
-la a0,0
-la a1,0
-jal main
-
-```
-
-
-
-
-
-打印 "bss check: t version: X" 之后，调用跳转表 API 读取键盘输入，并回显到屏幕上：
-
-```
-
- volatile int int_bios_getchar;
-    while(1){
-        int_bios_getchar=port_read_ch();
-        while(int_bios_getchar==-1){
-            int_bios_getchar=port_read_ch();
-        }
-        port_write_ch(int_bios_getchar);
+```c
+// init/main.c
+    //initialize callee saved register
+    for(int i=0;i<14;i++){
+        pt_switchto->regs[i]=0;
     }
 
-```
+    //set up a fake scene
+    pt_switchto->regs[0]=(reg_t) &ret_from_exception;   // return address
+    pt_switchto->regs[1]=(reg_t) user_stack;            // stack pointer
+    pcb->kernel_sp=(reg_t) pt_switchto;
 
-
-
-如果键盘没有任何键被按下，会返回-1；如果有某个键被按下，则返回对应的 ASCII 码。因此，在做键盘输入相关的动作时需要处理掉-1 的情况，避免将-1当作真正的输入直接使用，否则屏幕上会看到很奇怪的输出（持续输出一个乱码）。
-
-## 任务3：加载并选择启动多个用户程序之一
-
-```
-createimage.c(compress the kernel elf and task elf )
-    -> loader.c (use task name to load task program)
-```
-
-## 任务4：镜像文件的紧密排列
-
-
-
-为了节约空间，镜像文件需要紧密排列。具体来说，除了 bootblock 占用第 0 扇区外，kernel 和 task1、task2... 需要在第 1 扇区及之后的扇区中连续排列。
-
-定义数据集用来存储用户程序的信息（名字、起始扇区、大小）：
-
-```
-typedef struct {
-    char taskname[32];
-    uint64_t taskid;
-    uint64_t offset_bytes; //offset in image
-    uint64_t size_bytes;
-} task_info_t;
 
 ```
 
 
 
-存储info的一种简单的办法：效仿kernel信息的存储，我们将这些信息在镜像文件中的偏移量和大小写入到 bootblock 的最后几个字节中，这样 bootblock 就可以读取到这些信息了。
+### 任务二 
+
+了解操作系统中进程的各种状态以及转化方式，实现进程的阻塞、进程的唤 醒、互斥锁。 
+
+### Design Review
+
+– 当一个进程被阻塞时，内核会进行如何的处理？
+
+ • 当一个进程被阻塞或获得资源时，内核会将进程的PCB 放置在哪里？
+
+ • 你设计的互斥锁机制能否支持一个进程请求多把锁？
+
+**常见锁的种类**
+
+- 自旋锁
+- 互斥锁
+
+```c
+typedef struct mutex_lock
+{
+    spin_lock_t lock;
+    list_head block_queue;
+    int key;
+} mutex_lock_t;
+//可以发现，互斥锁由一个自旋锁、一个等待队列block_queue以及一个key值组成。当多个进程同时申请锁时，当第一个进程获得锁后，其余进程会被放入block_queue,待到锁释放后，block_queue中的进程将会被唤醒
+```
+
+```c
+stu@stu:~/zhangchaochao23$ grep -r p2-task2 ./*
+./kernel/sched/sched.c:    // TODO: [p2-task2] block the pcb task into the block queue
+./kernel/sched/sched.c:    // TODO: [p2-task2] unblock the `pcb` from the block queue
+./kernel/locking/lock.c:    /* TODO: [p2-task2] initialize mlocks */
+./kernel/locking/lock.c:    /* TODO: [p2-task2] initialize spin lock */
+./kernel/locking/lock.c:    /* TODO: [p2-task2] try to acquire spin lock */
+./kernel/locking/lock.c:    /* TODO: [p2-task2] acquire spin lock */
+./kernel/locking/lock.c:    /* TODO: [p2-task2] release spin lock */
+./kernel/locking/lock.c:    /* TODO: [p2-task2] initialize mutex lock */
+./kernel/locking/lock.c:    /* TODO: [p2-task2] acquire mutex lock */
+./kernel/locking/lock.c:    /* TODO: [p2-task2] release mutex lock */
+./tiny_libc/syscall.c:    /* TODO: [p2-task2] call call_jmptab to implement sys_mutex_init */
+./tiny_libc/syscall.c:    /* TODO: [p2-task2] call call_jmptab to implement sys_mutex_acquire */
+./tiny_libc/syscall.c:    /* TODO: [p2-task2] call call_jmptab to implement sys_mutex_release */
+stu@stu:~/zhangchaochao23$
 
 ```
-// createimage.c
 
-    fseek(img, SECTOR_SIZE-14, SEEK_SET);
-    int info_size = sizeof(task_info_t)*tasknum;
-    fwrite(phyaddr, 4, 1, img);
-    fwrite(&info_size, 4, 1, img);
+实现一个互斥锁，要求多个进程同时访问同一个锁的时候，后访问的进 程被挂起到阻塞队列。第一个进程释放该锁后，后面的进程才被唤醒，再去获取锁继续 执行。
+
+------
+
+首先完成shec.c中的do_unblock和do_block，完成对进程的挂起和解除操作。（注：此处对以往代码做出修改，将从listnode得到pcb的地址写作一个函数）
+
+```c
+pcb_t * get_pcb_from_listnode(list_node_t* listnode){
+    return (pcb_t*)((char*) listnode-16);
+}
+
+void do_block(list_node_t *pcb_node, list_head *queue)
+{
+    // TODO: [p2-task2] block the pcb task into the block queue
+    pcb_t* pcb_tmp=get_pcb_from_listnode(pcb_node);
+    pcb_tmp->status=TASK_BLOCKED;
+    list_add_task(queue,pcb_node);
+
+}
+
+void do_unblock(list_node_t *pcb_node)
+{
+    // TODO: [p2-task2] unblock the `pcb` from the block queue
+    list_delete_task(pcb_node);
+    pcb_t* pcb_tmp=get_pcb_from_listnode(pcb_node);
+    pcb_tmp->status=TASK_READY;
+    list_add_task(&ready_queue,pcb_node);
+}
 
 ```
 
-考虑如何让内核读取这些信息
+------
 
-```
-// main.c
+接着 实现互斥锁的操作（位于 lock.c中）：
 
-    unsigned short task_num = *(unsigned short*)0x502001fa;
-    unsigned int  info_phyaddr=*(unsigned int*)0x502001f2;
-    unsigned int  info_size=*(unsigned int*)0x502001f6;
-    unsigned short kernel_sectors = *(unsigned short*)0x502001fc;
-    unsigned int app_info_block_id =info_phyaddr/512;  // app-info 起始块
-    unsigned int num_blocks = NBYTES2SEC(info_phyaddr+info_size)-app_info_block_id;
-    uint8_t buffer[num_blocks * SECTOR_SIZE];
+锁机制的全局初始化（init_locks）
 
-    bios_sd_read((uint64_t)buffer, num_blocks, app_info_block_id);
-
-    uint8_t *tmp = (uint8_t *)((uint64_t)buffer + info_phyaddr - app_info_block_id * SECTOR_SIZE);
-    memcpy((uint8_t *)tasks, tmp, info_size);
-
-    bios_putstr("tasks:\n");
-    for (int i = 0; i < task_num; i++) {
-        bios_putstr(tasks[i].taskname);
+```c
+void init_locks(void)
+{
+    /* TODO: [p2-task2] initialize mlocks */
+    for(int i=0;i<LOCK_NUM;i++){
+      mlocks[i].lock.status=UNLOCKED;
+      mlocks[i].block_queue.prev=mlocks[i].block_queue.next=&(mlocks[i].block_queue);
+      mlocks[i].key=-1;
     }
+}
 ```
 
-加载用户程序：
+以及 互斥锁的初始化（do_mutex_lock_init）
 
-```
-
-   int taskid = -1;
-    unsigned short task_num = *(unsigned short*)0x502001fa;
-
-    for (int i = 0; i < task_num; i++) {
-        if (strcmp(taskname, tasks[i].taskname) == 0) {
-            taskid = i;
-            break;
+```c
+int do_mutex_lock_init(int key)
+{
+    /* TODO: [p2-task2] initialize mutex lock */
+    for(int i=0;i<LOCK_NUM;i++){
+        if(mlocks[i].key==key){
+            return i;
         }
     }
-
-    if (taskid < 0) {
-        return 0;
-    }
-
-    uint64_t entryaddr = TASK_MEM_BASE + taskid * TASK_SIZE;
-
-    uint64_t offset_bytes = tasks[taskid].offset_bytes;
-    uint64_t size_bytes   = tasks[taskid].size_bytes;
-
-    uint64_t sector_id   = offset_bytes / SECTOR_SIZE;
-    uint64_t num_sectors = NBYTES2SEC(size_bytes);
-
-    bios_sd_read(entryaddr, num_sectors, sector_id);
-
-        uint64_t block_offset = offset_bytes%SECTOR_SIZE;
-/*
-if (block_offset != 0) {
-                for (uint64_t i = 0; i < size_bytes; i++) {
-                        *((char*)(entrypoint + i)) = *((char*)(entrypoint + i + block_offset));
-                }
+    for(int j=0;j<LOCK_NUM;j++){
+        if(mlocks[j].key==-1){
+            mlocks[j].key=key;
+            return j;
         }
-*/
-    return entryaddr+block_offset;
-
+    }
+}
 ```
 
+申请（do_mutex_lock_acquire）
 
-
-遍历tasks数组，找到对应名字的用户程序，然后计算出它的起始扇区和偏移量，最后将它搬到内存中指定的位置。 此处需要注意的是在返回函数入口地址的时候需要加上偏移量，因为用户程序的起始位置未必是对齐的。
-
-回到main函数中，调用load_task_img函数加载用户程序，并跳转到它的入口地址：
-
-```
-// main.c
-
-    bios_putstr("task begin\n");
-    uint64_t entry_addr = load_task_img(taskname);
-
-    if (entry_addr != 0) {
-        void (*entry_func)() = (void (*)())entry_addr;
-        entry_func();          // 执行任务
-    } else {
-        bios_putstr("task not found\n");
+```c
+void do_mutex_lock_acquire(int mlock_idx)
+{
+    /* TODO: [p2-task2] acquire mutex lock */
+    mutex_lock_t* mlock_now=&(mlocks[mlock_idx]);
+    if(mlock_now->lock.status==LOCKED){
+        do_block(&(current_running->list),&(mlock_now->block_queue));
+    }
+    else{
+        mlock_now->lock.status=LOCKED;
     }
 
+}
+
+```
+
+释 放（do_mutex_lock_release）方法
+
+```c
+void do_mutex_lock_release(int mlock_idx)
+{
+    /* TODO: [p2-task2] release mutex lock */
+    mutex_lock_t* mlock_now=&(mlocks[mlock_idx]);
+    if(mlock_now->block_queue.prev!=&(mlock_now->block_queue)){
+        do_unblock(mlock_now->block_queue.prev);
+        mlock_now->lock.status=UNLOCKED;
+    }
+    do_scheduler();
+
+}
+```
+
+------
+
+实现 tiny_libc/syscall.c 中的锁的相关调用的跳转表简易版本。
+
+```c
+int sys_mutex_init(int key)
+{
+    /* TODO: [p2-task2] call call_jmptab to implement sys_mutex_init */
+    call_jmptab(MUTEX_INIT,(long)key,IGNORE,IGNORE,IGNORE,IGNORE);
+    /* TODO: [p2-task3] call invoke_syscall to implement sys_mutex_init */
+    return 0;
+}
+void sys_mutex_acquire(int mutex_idx)
+{
+    /* TODO: [p2-task2] call call_jmptab to implement sys_mutex_acquire */
+    call_jmptab(MUTEX_ACQ,(long)mutex_idx,IGNORE,IGNORE,IGNORE,IGNORE);
+    /* TODO: [p2-task3] call invoke_syscall to implement sys_mutex_acquire */
+}
+void sys_mutex_release(int mutex_idx)
+{
+    /* TODO: [p2-task2] call call_jmptab to implement sys_mutex_release */
+    call_jmptab(MUTEX_RELEASE,(long)mutex_idx,IGNORE,IGNORE,IGNORE,IGNORE);
+    /* TODO: [p2-task3] call invoke_syscall to implement sys_mutex_release */
+}
 ```
 
 
+
+------
+
+
+
+### 任务三 
+
+了解操作系统中用户态和内核态的基础交互方式系统调用，并实现一些带 内核态隔离的系统调用处理。
+
+###  任务四 
+
+了解操作系统中定时器中断的触发和处理流程，实现一个定时器中断，并在 其基础上实现进程的抢占式调度。 
+
+### 任务五 
+
+实现复杂调度算法的功能，使不同速度的用户进程可以通过内核的调度算 法达到相同的进度。
