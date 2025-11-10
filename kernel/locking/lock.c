@@ -56,13 +56,11 @@ void do_mutex_lock_acquire(int mlock_idx)
 {
     /* TODO: [p2-task2] acquire mutex lock */
     mutex_lock_t* mlock_now=&(mlocks[mlock_idx]);
-    if(mlock_now->lock.status==LOCKED){
+    while(mlock_now->lock.status==LOCKED){
         do_block(&(current_running->list),&(mlock_now->block_queue));
     }
-    else{
-        mlock_now->lock.status=LOCKED;  
-    }
-    
+     mlock_now->lock.status=LOCKED;
+    do_scheduler(); 
 }
 
 void do_mutex_lock_release(int mlock_idx)
@@ -71,8 +69,9 @@ void do_mutex_lock_release(int mlock_idx)
     mutex_lock_t* mlock_now=&(mlocks[mlock_idx]);
     if(mlock_now->block_queue.prev!=&(mlock_now->block_queue)){
         do_unblock(mlock_now->block_queue.prev);
-        mlock_now->lock.status=UNLOCKED;
     }
+    
+    mlock_now->lock.status=UNLOCKED;
     do_scheduler();
     
 }

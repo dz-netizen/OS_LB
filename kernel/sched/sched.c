@@ -27,7 +27,7 @@ pcb_t * get_pcb_from_listnode(list_node_t* listnode);
 void do_scheduler(void)
 {
     // TODO: [p2-task3] Check sleep queue to wake up PCBs
-    
+     check_sleeping();
     /************************************************************/
     /* Do not touch this comment. Reserved for future projects. */
     /************************************************************/
@@ -69,15 +69,22 @@ void do_sleep(uint32_t sleep_time)
     // 1. block the current_running
     // 2. set the wake up time for the blocked task
     // 3. reschedule because the current_running is blocked.
+    current_running->status = TASK_BLOCKED;
+    current_running->wakeup_time = get_ticks() + sleep_time * time_base;
+    list_delete_task(&(current_running->list));
+    list_add_task(&sleep_queue,&(current_running->list));
+    do_scheduler();
+    
 }
 
 void do_block(list_node_t *pcb_node, list_head *queue)
 {
     // TODO: [p2-task2] block the pcb task into the block queue
+    list_delete_task(pcb_node);
     pcb_t* pcb_tmp=get_pcb_from_listnode(pcb_node);
     pcb_tmp->status=TASK_BLOCKED;
     list_add_task(queue,pcb_node);
-    
+    do_scheduler();
 }
 
 void do_unblock(list_node_t *pcb_node)
@@ -87,4 +94,7 @@ void do_unblock(list_node_t *pcb_node)
     pcb_t* pcb_tmp=get_pcb_from_listnode(pcb_node);
     pcb_tmp->status=TASK_READY;
     list_add_task(&ready_queue,pcb_node);
+}
+void do_set_sche_workload(int remain_length){
+    ;
 }

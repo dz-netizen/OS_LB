@@ -88,7 +88,11 @@ static void init_pcb_stack(
       */
     regs_context_t *pt_regs =
         (regs_context_t *)(kernel_stack - sizeof(regs_context_t));
-
+    pt_regs->regs[1] = (reg_t) entry_point;
+    pt_regs->regs[2] = user_stack;
+    pt_regs->regs[4] = (reg_t) pcb;
+    pt_regs->sstatus = SR_SPIE; // 0x00000020
+    pt_regs->sepc    = (reg_t) entry_point;
 
     /* TODO: [p2-task1] set sp to simulate just returning from switch_to
      * NOTE: you should prepare a stack, and push some values to
@@ -106,8 +110,8 @@ static void init_pcb_stack(
 	pcb->kernel_sp=(reg_t) pt_switchto;
 	
     //set up a fake scene
-	pt_switchto->regs[0]=(reg_t) entry_point;	// return address
-	pt_switchto->regs[1]=(reg_t) pcb->user_sp;			// stack pointer
+	pt_switchto->regs[0]=(reg_t) ret_from_exception;	// return address
+	pt_switchto->regs[1]=(reg_t) pcb->kernel_sp;    // stack pointer
 }
 
 static void init_pcb(void)
@@ -144,6 +148,17 @@ static void init_pcb(void)
 static void init_syscall(void)
 {
     // TODO: [p2-task3] initialize system call table.
+    syscall[SYSCALL_SLEEP]             = (long (*)())do_sleep;
+    syscall[SYSCALL_YIELD]             = (long (*)())do_scheduler;
+    syscall[SYSCALL_WRITE]             = (long (*)())screen_write;
+    syscall[SYSCALL_CURSOR]            = (long (*)())screen_move_cursor;
+    syscall[SYSCALL_REFLUSH]           = (long (*)())screen_reflush;
+    syscall[SYSCALL_GET_TIMEBASE]      = (long (*)())get_time_base;
+    syscall[SYSCALL_GET_TICK]          = (long (*)())get_ticks;
+    syscall[SYSCALL_LOCK_INIT]         = (long (*)())do_mutex_lock_init;
+    syscall[SYSCALL_LOCK_ACQ]          = (long (*)())do_mutex_lock_acquire;
+    syscall[SYSCALL_LOCK_RELEASE]      = (long (*)())do_mutex_lock_release;
+    syscall[SYSCALL_SET_SCHE_WORKLOAD] = (long (*)())do_set_sche_workload;  
 }
 /************************************************************/
 
@@ -182,7 +197,7 @@ int main(void)
     // TODO: [p2-task4] Setup timer interrupt and enable all interrupt globally
     // NOTE: The function of sstatus.sie is different from sie's
     
-
+    bios_set_timer(get_ticks()+TIMER_INTERVAL);
 	// [p1-task2]
 /*	volatile int int_bios_getchar;
 	while(1){
@@ -275,10 +290,11 @@ while (1) {
     while (1)
     {
         // If you do non-preemptive scheduling, it's used to surrender control
-        do_scheduler();
+        // do_scheduler();
 
         // If you do preemptive scheduling, they're used to enable CSR_SIE and wfi
-        // asm volatile("wfi");
+        enable_preempt();
+        asm volatile("wfi");
     }
 
     return 0;
