@@ -47,6 +47,7 @@ typedef struct mutex_lock
     spin_lock_t lock;
     list_head block_queue;
     int key;
+    int pid;
 } mutex_lock_t;
 
 void init_locks(void);
@@ -61,24 +62,43 @@ void do_mutex_lock_acquire(int mlock_idx);
 void do_mutex_lock_release(int mlock_idx);
 
 /************************************************************/
+
+typedef enum {
+    UNUSED ,
+    USING
+}use_status_t;
+
 typedef struct barrier
 {
     // TODO [P3-TASK2 barrier]
+    int goal;
+    int arrived;
+    list_head arrived_list;
+    int key;
+    use_status_t status;
 } barrier_t;
 
 #define BARRIER_NUM 16
+
+extern barrier_t barriers[BARRIER_NUM];
 
 void init_barriers(void);
 int do_barrier_init(int key, int goal);
 void do_barrier_wait(int bar_idx);
 void do_barrier_destroy(int bar_idx);
 
+
 typedef struct condition
 {
-    // TODO [P3-TASK2 condition]
+    // TODO [P3-TASK2 condition] 
+    int key;
+    use_status_t status;
+    list_head  wait_list;
+    
 } condition_t;
 
 #define CONDITION_NUM 16
+extern condition_t conds[CONDITION_NUM];
 
 void init_conditions(void);
 int do_condition_init(int key);
@@ -113,6 +133,8 @@ int do_mbox_open(char *name);
 void do_mbox_close(int mbox_idx);
 int do_mbox_send(int mbox_idx, void * msg, int msg_length);
 int do_mbox_recv(int mbox_idx, void * msg, int msg_length);
+
+extern mutex_lock_t mlocks[LOCK_NUM];
 
 /************************************************************/
 

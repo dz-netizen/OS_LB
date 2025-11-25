@@ -47,6 +47,17 @@ void screen_write_ch(char ch)
     else if (ch == '\b' || ch == '\177')
     {	
         // TODO: [P3] support backspace here
+        if(current_running->cursor_x != 0){
+        // 当前行不是最左边，可以正常退格
+        current_running->cursor_x--;
+        new_screen[SCREEN_LOC(current_running->cursor_x, current_running->cursor_y)] = ' ';
+        }
+        else{
+            // 当前行已经在最左边，需要向上一行借位
+            current_running->cursor_y = current_running->cursor_y - 1;
+            current_running->cursor_x = SCREEN_WIDTH - 1;
+            new_screen[SCREEN_LOC(current_running->cursor_x, current_running->cursor_y)] = ' ';
+        } 
     }
     else
     {

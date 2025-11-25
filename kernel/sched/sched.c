@@ -6,14 +6,20 @@
 #include <screen.h>
 #include <printk.h>
 #include <assert.h>
+#include <os/string.h> 
+#include <os/loader.h>
+#include <os/task.h>
 
-pcb_t pcb[NUM_MAX_TASK];
+#define ALIGN_DOWN(x,n) ((x) & ~((n) - 1))
+
+ pcb_t pcb[NUM_MAX_TASK];
 const ptr_t pid0_stack = INIT_KERNEL_STACK + PAGE_SIZE;
 pcb_t pid0_pcb = {
     .pid = 0,
     .kernel_sp = (ptr_t)pid0_stack,
     .user_sp = (ptr_t)pid0_stack
 };
+
 
 
 LIST_HEAD(ready_queue);
@@ -60,7 +66,7 @@ void do_scheduler(void)
     screen_move_cursor(current_running->cursor_x,current_running->cursor_y);
 }
 pcb_t * get_pcb_from_listnode(list_node_t* listnode){
-    return (pcb_t*)((char*) listnode-16); 
+    return (pcb_t*)((char*) listnode-32); 
 }
 void do_sleep(uint32_t sleep_time)
 {
@@ -70,7 +76,7 @@ void do_sleep(uint32_t sleep_time)
     // 2. set the wake up time for the blocked task
     // 3. reschedule because the current_running is blocked.
     current_running->status = TASK_BLOCKED;
-    current_running->wakeup_time = get_ticks() + sleep_time * time_base;
+    current_running->wakeup_time = get_ticks() + sleep_time*TIMER_INTERVAL;
     list_delete_task(&(current_running->list));
     list_add_task(&sleep_queue,&(current_running->list));
     do_scheduler();
@@ -97,4 +103,127 @@ void do_unblock(list_node_t *pcb_node)
 }
 void do_set_sche_workload(int remain_length){
     ;
+}
+
+int search_free_pcb(){
+    for(int i = 0;i < NUM_MAX_TASK;i++){
+        if(pcb[i].status == TASK_EXITED){
+            return i;
+        }
+    }
+    return -1;
+}
+
+void release_wait_process(pcb_t* pcb){
+    list_node_t *cur_list,*next_list;
+    cur_list = pcb->wait_list.next;
+    while(cur_list!=&(pcb->wait_list)){
+        next_list = cur_list->next;
+        do_unblock(cur_list);
+        cur_list = next_list;
+    }
+}
+
+void release_lock(pcb_t* pcb){
+    for(int i=0;i<LOCK_NUM;i++){
+        if(mlocks[i].pid == pcb->pid){
+            do_mutex_lock_release(i);
+        }
+    }
+}
+
+void release_pcb(pcb_t* pcb){
+    if(pcb->pid!=current_running->pid){
+        list_delete_task(&(pcb->list));
+    }
+
+    release_wait_process(pcb);
+
+    release_lock(pcb);
+    
+}
+
+pid_t do_exec(char* name , int argc,char ** argv){
+    
+    // unsigned short task_num = *(unsigned short*)0x502001fa;
+    int index;
+    index = search_free_pcb();
+    if(index == -1 ) return 0;
+
+    uint64_t entry_point;
+    entry_point = load_task_img(name);
+    if(entry_point == 0) return 0;
+    
+    pcb[index].pid= process_id;
+    pcb[index].kernel_sp = allocKernelPage(1)+PAGE_SIZE;
+    pcb[index].user_sp   = allocUserPage(1)+PAGE_SIZE;
+    pcb[index].status    = TASK_READY;
+    pcb[index].cursor_x  =0;
+    pcb[index].cursor_y  =0;
+    pcb[index].wakeup_time=0; 
+    pcb[index].list.prev = pcb[index].list.next = NULL;
+    pcb[index].wait_list.prev = pcb[index].wait_list.next = &pcb[index].wait_list;
+   
+    // argc,argv
+    uint64_t user_sp_ptr = pcb[index].user_sp;
+    user_sp_ptr = user_sp_ptr - argc * sizeof(char *);
+    char** argv_ptr =(char**) user_sp_ptr;
+
+    for(int i = argc -1;i >=0;i--){
+        user_sp_ptr = user_sp_ptr - strlen(argv[i]) - 1; // '\0'
+        argv_ptr[i] = (char*) user_sp_ptr;
+        strcpy((char*)user_sp_ptr,argv[i]);
+    }
+
+    //padding
+    pcb[index].user_sp = ALIGN_DOWN(user_sp_ptr,128);
+
+    //initialize kernel stack 
+    init_pcb_stack(pcb[index].kernel_sp,pcb[index].user_sp,entry_point,&pcb[index],argc,argv_ptr);
+    //add to ready queue 
+    list_add_task(&ready_queue,&(pcb[index].list)); 
+    process_id ++;
+    return pcb[index].pid;
+}
+
+int do_kill(pid_t pid){
+    for(int i=0;i<NUM_MAX_TASK;i++){
+        if(pid == pcb[i].pid && pcb[i].status!= TASK_EXITED){
+            pcb[i].status = TASK_EXITED;
+            release_pcb(&pcb[i]);
+            return 1;
+        }
+    } 
+    return 0;
+}
+
+void do_exit(void){
+    current_running->status = TASK_EXITED;
+    release_pcb(current_running);
+    do_scheduler();
+}
+
+int do_waitpid(pid_t pid){
+    for(int i=0;i<NUM_MAX_TASK;i++){
+        if(pcb[i].pid!=pid) continue;
+
+        if(pcb[i].status==TASK_EXITED) return 0;
+
+        do_block(&(current_running->list),&(pcb[i].wait_list));
+        do_scheduler();
+        return 1;
+        }
+    return 0;
+}
+pid_t do_getpid(){
+    return current_running->pid;
+}
+void do_ps(){
+    static char *stats_table[3] = {"BLOCKED","RUNNING","READY"};
+    screen_write ("\n[Process Table]:\n");
+    for(int i=0;i<NUM_MAX_TASK;i++){
+        if(pcb[i].status!=TASK_EXITED){
+            printk("[%d] PID : %d STATUS : %s \n",i,pcb[i].pid,stats_table[pcb[i].status]);
+        }
+    }
 }

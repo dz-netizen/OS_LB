@@ -118,7 +118,7 @@ static void create_image(int nfiles, char *files[])
             for(int i=0;i<len;++i){
                 taskinfo[taskidx].taskname[i]=(*files)[i];
             }
-            taskinfo[taskidx].taskname[len]='\n';
+            taskinfo[taskidx].taskname[len]='\0';
             taskinfo[taskidx].taskid=taskidx;
             taskinfo[taskidx].offset_bytes=phyaddr;
         }

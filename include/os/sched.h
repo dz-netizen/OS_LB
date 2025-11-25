@@ -123,6 +123,12 @@ extern int do_kill(pid_t pid);
 extern int do_waitpid(pid_t pid);
 extern void do_process_show();
 extern pid_t do_getpid();
+extern void init_pcb_stack(
+    ptr_t kernel_stack, ptr_t user_stack, ptr_t entry_point,
+    pcb_t *pcb,int argc,char** argv);
+extern void do_ps();
+
+extern unsigned short task_num;
 /************************************************************/
 
 #endif

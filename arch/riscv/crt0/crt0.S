@@ -37,7 +37,8 @@ L_clear_bss_done:
     /* TODO: [p1-task3] finish task and return to the kernel, replace this in p3-task2! */
 
     /************************************************************/
-    /* TODO: [P3] call sys_exit */
+    /* TODO: [P3] call sys_exit */ 
+    call sys_exit
     /************************************************************/
 // while(1) loop, unreachable here
 loop:

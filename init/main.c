@@ -77,9 +77,9 @@ static void init_task_info(void)
 }
 
 /************************************************************/
-static void init_pcb_stack(
+void init_pcb_stack(
     ptr_t kernel_stack, ptr_t user_stack, ptr_t entry_point,
-    pcb_t *pcb)
+    pcb_t *pcb,int argc,char** argv)
 {
      /* TODO: [p2-task3] initialization of registers on kernel stack
       * HINT: sp, ra, sepc, sstatus
@@ -93,6 +93,8 @@ static void init_pcb_stack(
     pt_regs->regs[4] = (reg_t) pcb;
     pt_regs->sstatus = SR_SPIE; // 0x00000020
     pt_regs->sepc    = (reg_t) entry_point;
+    pt_regs->regs[10] = (reg_t) argc;   // a0
+    pt_regs->regs[11] = (reg_t) argv;   // a1
 
     /* TODO: [p2-task1] set sp to simulate just returning from switch_to
      * NOTE: you should prepare a stack, and push some values to
@@ -121,13 +123,15 @@ static void init_pcb(void)
     pid0_pcb.status = TASK_RUNNING;
     pid0_pcb.list.prev = NULL;
     pid0_pcb.list.next = NULL;
-    init_pcb_stack(pid0_pcb.kernel_sp, pid0_pcb.user_sp, (uint64_t)ret_from_exception, &pid0_pcb);
-
-    unsigned short task_num = *(unsigned short*)0x502001fa;
+    // init_pcb_stack(pid0_pcb.kernel_sp, pid0_pcb.user_sp, (uint64_t)ret_from_exception, &pid0_pcb);
+    for(int i=0;i<NUM_MAX_TASK;i++){
+        pcb[i].status = TASK_EXITED;  
+    }
+    /* unsigned short task_num = *(unsigned short*)0x502001fa;
     for(int i=0;i<NUM_MAX_TASK&&i<task_num;i++){
 
         pcb[i].pid=i+1;
-		pcb[i].kernel_sp = allocKernelPage(1)+PAGE_SIZE;
+		    pcb[i].kernel_sp = allocKernelPage(1)+PAGE_SIZE;
         pcb[i].user_sp   = allocUserPage(1)+PAGE_SIZE;
         pcb[i].status    = TASK_READY;
         pcb[i].cursor_x  =0;
@@ -139,10 +143,11 @@ static void init_pcb(void)
         
         list_add_task(&ready_queue,&(pcb[i].list));
 
-	}
+	} */ 
 
     /* TODO: [p2-task1] remember to initialize 'current_running' */
     current_running = &pid0_pcb;
+    
 }
 
 static void init_syscall(void)
@@ -158,7 +163,25 @@ static void init_syscall(void)
     syscall[SYSCALL_LOCK_INIT]         = (long (*)())do_mutex_lock_init;
     syscall[SYSCALL_LOCK_ACQ]          = (long (*)())do_mutex_lock_acquire;
     syscall[SYSCALL_LOCK_RELEASE]      = (long (*)())do_mutex_lock_release;
-    syscall[SYSCALL_SET_SCHE_WORKLOAD] = (long (*)())do_set_sche_workload;  
+    syscall[SYSCALL_GETPID]         = (long (*)())do_getpid;
+    syscall[SYSCALL_KILL]           = (long (*)())do_kill;
+    syscall[SYSCALL_PS]             = (long (*)())do_ps;
+    syscall[SYSCALL_WAITPID]        = (long (*)())do_waitpid;
+    syscall[SYSCALL_EXEC]           = (long (*)())do_exec;
+    syscall[SYSCALL_EXIT]           = (long (*)())do_exit;
+    syscall[SYSCALL_READCH]         = (long (*)())bios_getchar;
+    syscall[SYSCALL_CLEAR]          = (long (*)())screen_clear;
+    syscall[SYSCALL_WRITECH]          = (long (*)())screen_write_ch;
+
+    syscall[SYSCALL_BARR_INIT]        =  (long (*)())do_barrier_init;
+    syscall[SYSCALL_BARR_WAIT]        =  (long (*)())do_barrier_wait;
+    syscall[SYSCALL_BARR_DESTROY]     =  (long (*)())do_barrier_destroy;  
+
+    syscall[SYSCALL_COND_INIT]       =  (long (*)())do_condition_init;
+    syscall[SYSCALL_COND_WAIT]       =  (long (*)())do_condition_wait;
+    syscall[SYSCALL_COND_SIGNAL]     =  (long (*)())do_condition_signal;
+    syscall[SYSCALL_COND_BROADCAST]  =  (long (*)())do_condition_broadcast;
+    syscall[SYSCALL_COND_DESTROY]    =  (long (*)())do_condition_destroy;
 }
 /************************************************************/
 
@@ -180,6 +203,14 @@ int main(void)
     // Init lock mechanism o(´^｀)o
     init_locks();
     printk("> [INIT] Lock mechanism initialization succeeded.\n");
+    
+    // Init barriers
+    init_barriers();
+    printk("> [INIT] Barrier mechanism initialization succeeded\n");
+    
+    // Init do_conditions 
+    init_conditions();
+    printk("> [INIT] Conditions mechanism initialization succeeded \n");
 
     // Init interrupt (^_^)
     init_exception();
@@ -198,6 +229,7 @@ int main(void)
     // NOTE: The function of sstatus.sie is different from sie's
     
     bios_set_timer(get_ticks()+TIMER_INTERVAL);
+    do_exec("shell", 0, NULL);
 	// [p1-task2]
 /*	volatile int int_bios_getchar;
 	while(1){

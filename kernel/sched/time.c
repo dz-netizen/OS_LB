@@ -39,7 +39,7 @@ void check_sleeping(void)
     uint64_t current_time = get_ticks();
     for(p=sleep_queue.next; p!=&sleep_queue; p=tmp){
         tmp = p->next;
-        pcb =  (pcb_t*)((char*) p-16);
+        pcb =  (pcb_t*)((char*) p-32);
         if(pcb->wakeup_time <= current_time){
             do_unblock(p);  // wake up process
         }
