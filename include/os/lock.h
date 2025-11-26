@@ -121,13 +121,23 @@ void do_semaphore_down(int sema_idx);
 void do_semaphore_destroy(int sema_idx);
 
 #define MAX_MBOX_LENGTH (64)
+#define NAME_LEN 20
 
 typedef struct mailbox
 {
-    // TODO [P3-TASK2 mailbox]
+    // TODO [P3-TASK2 mailbox] 
+    char name[NAME_LEN];               // 邮箱名字（标识邮箱）
+    char msg[MAX_MBOX_LENGTH+1];       // 邮箱的数据缓冲区（环形缓冲）
+    int wptr ;                          // 写指针：指向下一个可写入的位置
+    int rptr ;                          // 读指针：指向下一个可读出的位置
+    int user_num;                      // 当前正在使用（打开）这个邮箱的进程数
+    list_head wait_mbox_due_full;          // 因邮箱满而阻塞的进程队列（写阻塞队列）
+    list_head wait_mbox_due_empty;         // 因邮箱空而阻塞的进程队列（读阻塞队列）
 } mailbox_t;
 
 #define MBOX_NUM 16
+extern mailbox_t mbox[MBOX_NUM];
+
 void init_mbox();
 int do_mbox_open(char *name);
 void do_mbox_close(int mbox_idx);

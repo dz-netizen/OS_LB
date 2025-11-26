@@ -2,10 +2,17 @@
 #include <os/sched.h>
 #include <os/list.h>
 #include <atomic.h>
+#include <os/string.h>
 
 mutex_lock_t mlocks[LOCK_NUM];
 barrier_t barriers[BARRIER_NUM];
 condition_t conds[CONDITION_NUM];
+mutex_lock_t mlocks[LOCK_NUM];
+mailbox_t mbox[MBOX_NUM];
+
+#define MBOX_BUF_SIZE   (MAX_MBOX_LENGTH + 1)
+#define MODE_W 0   // 写模式：dest = 环形缓冲区，src = 普通缓冲区
+#define MODE_R 1   // 读模式：dest = 普通缓冲区，src = 环形缓冲区
 
 void init_locks(void)
 {
@@ -188,21 +195,143 @@ void do_condition_destroy(int cond_idx){
     conds[cond_idx].status = UNUSED;
 }
 
+//======================= mail box ==================================
 
+void init_mbox(){
+    for(int i=0; i<MBOX_NUM; i++){
+        mbox[i].name[0]='\0'; 
+        mbox[i].wptr  = 0;
+        mbox[i].rptr  = 0;
+        mbox[i].user_num = 0;
+        mbox[i].wait_mbox_due_full.prev = mbox[i].wait_mbox_due_full.next = &(mbox[i].wait_mbox_due_full); 
+        mbox[i].wait_mbox_due_empty.prev = mbox[i].wait_mbox_due_empty.next = &(mbox[i].wait_mbox_due_empty); 
+    }    
+}
 
+int do_mbox_open(char *name){
+    for(int i=0; i<MBOX_NUM; i++){
+        if(strcmp(mbox[i].name, name)==0){
+            mbox[i].user_num ++;
+            return i;
+        }
+    }
+    for(int i=0; i<MBOX_NUM; i++){
+        if(mbox[i].name[0]=='\0'){
+            strcpy(mbox[i].name, name);
+            mbox[i].user_num ++; 
+            return i;
+        }
+    }
+    return -1;
+}
 
+void do_mbox_close(int mbox_idx){
+    mbox[mbox_idx].user_num--;
+    if(mbox[mbox_idx].user_num==0){
+        mbox[mbox_idx].name[0] = '\0';
+        mbox[mbox_idx].wptr= 0;
+        mbox[mbox_idx].rptr = 0;
+    }
+}
 
+void myMemcpy(char *dest, char *src, int vptr, int len, int arr_size, int mode)
+{
+    for(int i = 0; i < len; i++)
+    {
+        int pptr = (vptr + i) % arr_size;
 
+        if(mode == MODE_W)
+        {
+            // 写：环形缓冲区 ← 普通缓冲区
+            dest[pptr] = src[i];
+        }
+        else
+        {
+            // 读：普通缓冲区 ← 环形缓冲区
+            dest[i] = src[pptr];
+        }
+    }
+}
 
+static inline int mailbox_is_full(mailbox_t *mb, int msg_length)
+{
+    int free_space = (mb->rptr + MBOX_BUF_SIZE) - mb->wptr;
+    return msg_length > free_space;
+}
 
+static inline int mailbox_is_empty(mailbox_t *mb, int msg_length)
+{
+    int used = mb->wptr - mb->rptr;
+    return msg_length > used;
+}
 
+int do_mbox_send(int mbox_idx, void * msg, int msg_length)
+{
+    mailbox_t *mb = &mbox[mbox_idx];
+    int cnt = 0;
 
+    // 防止写超过最大容量
+    if(msg_length > MAX_MBOX_LENGTH)
+        return -1;
 
+    // 空间不足 → 阻塞
+    while(mailbox_is_full(mb, msg_length))
+    {
+        do_block(&current_running->list, &mb->wait_mbox_due_full);
+        do_scheduler();
+        cnt++;
+    }
 
+    // 写入数据（写指针取模，指向环形缓冲区位置）
+    myMemcpy(
+        mb->msg,
+        (char *)msg,
+        mb->wptr,
+        msg_length,
+        MBOX_BUF_SIZE,
+        MODE_W
+    );
 
+    // 虚拟写指针前进（不取模）
+    mb->wptr += msg_length;
 
+    // 唤醒所有因邮箱空而阻塞的读进程
+    release_wait_list(&mb->wait_mbox_due_empty);
 
+    return cnt;
+}
+int do_mbox_recv(int mbox_idx, void * msg, int msg_length)
+{
+    mailbox_t *mb = &mbox[mbox_idx];
+    int cnt = 0;
 
+    // 防止请求超过最大长度
+    if(msg_length > MAX_MBOX_LENGTH)
+        return -1;
 
+    // 数据不足 → 阻塞
+    while(mailbox_is_empty(mb, msg_length))
+    {
+        do_block(&current_running->list, &mb->wait_mbox_due_empty);
+        do_scheduler();
+        cnt++;
+    }
 
+    // 从环形缓冲区读数据（读指针取模）
+    myMemcpy(
+        (char *)msg,
+        mb->msg,
+        mb->rptr,
+        msg_length,
+        MBOX_BUF_SIZE,
+        MODE_R
+    );
 
+    // 虚拟读指针前进
+    mb->rptr += msg_length;
+
+    // 唤醒所有因邮箱满而阻塞的写进程
+    release_wait_list(&mb->wait_mbox_due_full);
+
+    return cnt;
+}
