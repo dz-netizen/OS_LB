@@ -10,12 +10,14 @@
 #include <os/string.h>
 #include <os/mm.h>
 #include <os/time.h>
+#include <os/smp.h> 
 #include <sys/syscall.h>
 #include <screen.h>
 #include <printk.h>
 #include <assert.h>
 #include <csr.h>
 #include <type.h>
+
 #define VERSION_BUF 50
 
 int version = 2; // version must between 0 and 9
@@ -123,6 +125,10 @@ static void init_pcb(void)
     pid0_pcb.status = TASK_RUNNING;
     pid0_pcb.list.prev = NULL;
     pid0_pcb.list.next = NULL;
+    s_pid0_pcb.status = TASK_READY;
+    s_pid0_pcb.list.prev = NULL;
+    s_pid0_pcb.list.next = NULL;
+
     // init_pcb_stack(pid0_pcb.kernel_sp, pid0_pcb.user_sp, (uint64_t)ret_from_exception, &pid0_pcb);
     for(int i=0;i<NUM_MAX_TASK;i++){
         pcb[i].status = TASK_EXITED;  
@@ -146,7 +152,8 @@ static void init_pcb(void)
 	} */ 
 
     /* TODO: [p2-task1] remember to initialize 'current_running' */
-    current_running = &pid0_pcb;
+    current_running[0] = &pid0_pcb;
+    current_running[1] = &s_pid0_pcb;
     
 }
 
@@ -192,6 +199,11 @@ static void init_syscall(void)
 
 int main(void)
 {
+    int cur_cpu_id = get_current_cpu_id();
+if(cur_cpu_id == 0){
+    smp_init();
+    lock_kernel();
+
     // Init jump table provided by kernel and bios(ΦωΦ)
     init_jmptab();
 
@@ -237,8 +249,29 @@ int main(void)
     // TODO: [p2-task4] Setup timer interrupt and enable all interrupt globally
     // NOTE: The function of sstatus.sie is different from sie's
     
-    bios_set_timer(get_ticks()+TIMER_INTERVAL);
+//    bios_set_timer(get_ticks()+TIMER_INTERVAL);
     do_exec("shell", 0, NULL);
+
+    unlock_kernel();
+    wakeup_other_hart(NULL);
+    
+    lock_kernel();
+    cpu_id = 0;
+}
+    else{
+        lock_kernel();
+        cpu_id = 1;
+        current_running[cpu_id]->status = TASK_RUNNING;
+    }
+    
+    setup_exception();
+
+    bios_set_timer(get_ticks()+TIMER_INTERVAL);
+     if(cpu_id == 0)
+        printk("> [INIT] CPU 0 initialization succeeded.\n");
+    else 
+        printk("> [INIT] CPU 1 initialization succeeded.\n");
+     unlock_kernel();   
 	// [p1-task2]
 /*	volatile int int_bios_getchar;
 	while(1){

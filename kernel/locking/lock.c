@@ -26,23 +26,26 @@ void init_locks(void)
 
 void spin_lock_init(spin_lock_t *lock)
 {
-    /* TODO: [p2-task2] initialize spin lock */
+    /* TODO: [p2-task2] initialize spin lock */ 
+    lock -> status = UNLOCKED;
 }
 
 int spin_lock_try_acquire(spin_lock_t *lock)
 {
     /* TODO: [p2-task2] try to acquire spin lock */
-    return 0;
+    return (atomic_swap(LOCKED, &lock->status)==UNLOCKED);
 }
 
 void spin_lock_acquire(spin_lock_t *lock)
 {
-    /* TODO: [p2-task2] acquire spin lock */
+    /* TODO: [p2-task2] acquire spin lock */ 
+    while(atomic_swap(LOCKED, &lock->status)==LOCKED);
 }
 
 void spin_lock_release(spin_lock_t *lock)
 {
-    /* TODO: [p2-task2] release spin lock */
+    /* TODO: [p2-task2] release spin lock */ 
+        lock->status = UNLOCKED;
 }
 
 int do_mutex_lock_init(int key)

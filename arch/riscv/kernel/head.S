@@ -7,7 +7,7 @@
 #include <csr.h>
 
 #define KERNEL_STACK		0x50500000
-
+#define S_KERNEL_STACK  0x50600000
 .extern main 
 
 .section ".entry_function","ax"
@@ -17,6 +17,10 @@ ENTRY(_start)
   csrw CSR_SIP, zero
 
   /* TODO: [p1-task2] clear BSS for flat non-ELF images */
+
+    // [p3-task3] smp 
+    csrr t0 , CSR_MHARTID
+    bnez t0, s_start 
 
 /* clear BSS */
 
@@ -33,7 +37,7 @@ L_clear_bss:
 L_clear_bss_done:
 
 /* set stack point */
-
+la tp , pid0_pcb  
 la sp,KERNEL_STACK
 
 /* jump to main */
@@ -41,8 +45,13 @@ la a0,0
 la a1,0
 jal main
 
-
-  /* TODO: [p1-task2] setup C environment */
+s_start:
+    la tp , s_pid0_pcb
+    la sp , S_KERNEL_STACK 
+    
+    la a0,0 
+    la a1,0 
+    jal main 
 
 
 loop:
