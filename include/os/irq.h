@@ -80,4 +80,5 @@ extern void disable_interrupt(void);
 extern void enable_preempt(void);
 extern void disable_preempt(void);
 
+extern int cpu_id;
 #endif

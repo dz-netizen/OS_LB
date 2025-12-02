@@ -1,4 +1,5 @@
 #include <os/lock.h>
+#include <os/irq.h>
 #include <os/sched.h>
 #include <os/list.h>
 #include <atomic.h>
@@ -33,13 +34,13 @@ void spin_lock_init(spin_lock_t *lock)
 int spin_lock_try_acquire(spin_lock_t *lock)
 {
     /* TODO: [p2-task2] try to acquire spin lock */
-    return (atomic_swap(LOCKED, &lock->status)==UNLOCKED);
+    return (atomic_swap(LOCKED, (ptr_t) &(lock->status))==UNLOCKED);
 }
 
 void spin_lock_acquire(spin_lock_t *lock)
 {
     /* TODO: [p2-task2] acquire spin lock */ 
-    while(atomic_swap(LOCKED, &lock->status)==LOCKED);
+    while(atomic_swap(LOCKED, (ptr_t) &(lock->status))==LOCKED);
 }
 
 void spin_lock_release(spin_lock_t *lock)
@@ -69,10 +70,10 @@ void do_mutex_lock_acquire(int mlock_idx)
     /* TODO: [p2-task2] acquire mutex lock */
     mutex_lock_t* mlock_now=&(mlocks[mlock_idx]);
     while(mlock_now->lock.status==LOCKED){
-        do_block(&(current_running->list),&(mlock_now->block_queue));
+        do_block(&(current_running[cpu_id]->list),&(mlock_now->block_queue));
     }
      mlock_now->lock.status=LOCKED;
-     mlock_now->pid= current_running->pid;
+     mlock_now->pid= current_running[cpu_id]->pid;
     do_scheduler(); 
 }
 
@@ -136,7 +137,7 @@ void do_barrier_wait(int bar_idx){
         barriers[bar_idx].arrived = 0;
     }
     else {
-        do_block(&current_running->list,&barriers[bar_idx].arrived_list);
+        do_block(&current_running[cpu_id]->list,&barriers[bar_idx].arrived_list);
         do_scheduler();
     }
 }
@@ -175,8 +176,8 @@ int do_condition_init(int key){
 } 
 
 void do_condition_wait(int cond_idx, int mutex_idx){
-    current_running->status = TASK_BLOCKED;
-    list_add_task(&(conds[cond_idx].wait_list),&current_running->list);
+    current_running[cpu_id]->status = TASK_BLOCKED;
+    list_add_task(&(conds[cond_idx].wait_list),&current_running[cpu_id]->list);
     do_mutex_lock_release(mutex_idx);
     do_scheduler();
 }
@@ -280,7 +281,7 @@ int do_mbox_send(int mbox_idx, void * msg, int msg_length)
     // 空间不足 → 阻塞
     while(mailbox_is_full(mb, msg_length))
     {
-        do_block(&current_running->list, &mb->wait_mbox_due_full);
+        do_block(&current_running[cpu_id]->list, &mb->wait_mbox_due_full);
         do_scheduler();
         cnt++;
     }
@@ -315,7 +316,7 @@ int do_mbox_recv(int mbox_idx, void * msg, int msg_length)
     // 数据不足 → 阻塞
     while(mailbox_is_empty(mb, msg_length))
     {
-        do_block(&current_running->list, &mb->wait_mbox_due_empty);
+        do_block(&current_running[cpu_id]->list, &mb->wait_mbox_due_empty);
         do_scheduler();
         cnt++;
     }

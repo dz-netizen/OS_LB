@@ -98,20 +98,22 @@ extern list_head sleep_queue;
 
 /* current running task PCB */
 // register pcb_t * current_running asm("tp");
-volatile pcb_t * current_running[2];
+extern pcb_t * current_running[2];
 
 extern pid_t process_id;
 
 extern pcb_t pcb[NUM_MAX_TASK];
 extern pcb_t pid0_pcb;
 extern pcb_t s_pid0_pcb;
+
 extern const ptr_t pid0_stack;
+extern const ptr_t s_pid0_stack;
 
 extern void switch_to(pcb_t *prev, pcb_t *next);
 void do_scheduler(void);
 void do_sleep(uint32_t);
 
-void do_block(list_node_t *, list_head *queue);
+void do_block(list_node_t * pcb_node, list_head *queue);
 void do_unblock(list_node_t *);
 void do_set_sche_workload(int remain_length);
 /************************************************************/

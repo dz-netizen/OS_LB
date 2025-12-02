@@ -9,15 +9,25 @@
 #include <os/string.h> 
 #include <os/loader.h>
 #include <os/task.h>
+#include <os/irq.h>
 
 #define ALIGN_DOWN(x,n) ((x) & ~((n) - 1))
 
- pcb_t pcb[NUM_MAX_TASK];
+pcb_t *current_running[2];
+
+pcb_t pcb[NUM_MAX_TASK];
 const ptr_t pid0_stack = INIT_KERNEL_STACK + PAGE_SIZE;
 pcb_t pid0_pcb = {
     .pid = 0,
     .kernel_sp = (ptr_t)pid0_stack,
     .user_sp = (ptr_t)pid0_stack
+};
+
+const ptr_t s_pid0_stack = INIT_KERNEL_STACK + 2*PAGE_SIZE;
+pcb_t s_pid0_pcb = {
+    .pid = 0,
+    .kernel_sp = (ptr_t)s_pid0_stack,
+    .user_sp = (ptr_t)s_pid0_stack
 };
 
 
@@ -38,8 +48,8 @@ void do_scheduler(void)
     /* Do not touch this comment. Reserved for future projects. */
     /************************************************************/
 
-    // TODO: [p2-task1] Modify the current_running pointer.
-    pcb_t* cur_pcb=current_running;
+    // TODO: [p2-task1] Modify the current_running[cpu_id] pointer.
+    pcb_t* cur_pcb=current_running[cpu_id];
     
     if(&ready_queue==ready_queue.prev){
        return ; 
@@ -60,10 +70,10 @@ void do_scheduler(void)
     }
     
     
-    // TODO: [p2-task1] switch_to current_running
-    current_running=ready_pcb;
+    // TODO: [p2-task1] switch_to current_running[cpu_id]
+    current_running[cpu_id]=ready_pcb;
     switch_to(cur_pcb,ready_pcb);
-    screen_move_cursor(current_running->cursor_x,current_running->cursor_y);
+    screen_move_cursor(current_running[cpu_id]->cursor_x,current_running[cpu_id]->cursor_y);
 }
 pcb_t * get_pcb_from_listnode(list_node_t* listnode){
     return (pcb_t*)((char*) listnode-32); 
@@ -72,13 +82,13 @@ void do_sleep(uint32_t sleep_time)
 {
     // TODO: [p2-task3] sleep(seconds)
     // NOTE: you can assume: 1 second = 1 `timebase` ticks
-    // 1. block the current_running
+    // 1. block the current_running[cpu_id]
     // 2. set the wake up time for the blocked task
-    // 3. reschedule because the current_running is blocked.
-    current_running->status = TASK_BLOCKED;
-    current_running->wakeup_time = get_ticks() + sleep_time*TIMER_INTERVAL;
-    list_delete_task(&(current_running->list));
-    list_add_task(&sleep_queue,&(current_running->list));
+    // 3. reschedule because the current_running[cpu_id] is blocked.
+    current_running[cpu_id]->status = TASK_BLOCKED;
+    current_running[cpu_id]->wakeup_time = get_ticks() + sleep_time*TIMER_INTERVAL;
+    list_delete_task(&(current_running[cpu_id]->list));
+    list_add_task(&sleep_queue,&(current_running[cpu_id]->list));
     do_scheduler();
     
 }
@@ -133,7 +143,7 @@ void release_lock(pcb_t* pcb){
 }
 
 void release_pcb(pcb_t* pcb){
-    if(pcb->pid!=current_running->pid){
+    if(pcb->pid!=current_running[cpu_id]->pid){
         list_delete_task(&(pcb->list));
     }
 
@@ -198,8 +208,8 @@ int do_kill(pid_t pid){
 }
 
 void do_exit(void){
-    current_running->status = TASK_EXITED;
-    release_pcb(current_running);
+    current_running[cpu_id]->status = TASK_EXITED;
+    release_pcb(current_running[cpu_id]);
     do_scheduler();
 }
 
@@ -209,14 +219,14 @@ int do_waitpid(pid_t pid){
 
         if(pcb[i].status==TASK_EXITED) return 0;
 
-        do_block(&(current_running->list),&(pcb[i].wait_list));
+        do_block(&(current_running[cpu_id]->list),&(pcb[i].wait_list));
         do_scheduler();
         return 1;
         }
     return 0;
 }
 pid_t do_getpid(){
-    return current_running->pid;
+    return current_running[cpu_id]->pid;
 }
 void do_ps(){
     static char *stats_table[3] = {"BLOCKED","RUNNING","READY"};

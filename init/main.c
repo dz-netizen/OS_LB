@@ -271,7 +271,8 @@ if(cur_cpu_id == 0){
         printk("> [INIT] CPU 0 initialization succeeded.\n");
     else 
         printk("> [INIT] CPU 1 initialization succeeded.\n");
-     unlock_kernel();   
+     unlock_kernel();  
+
 	// [p1-task2]
 /*	volatile int int_bios_getchar;
 	while(1){

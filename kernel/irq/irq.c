@@ -3,11 +3,14 @@
 #include <os/sched.h>
 #include <os/string.h>
 #include <os/kernel.h>
+#include <os/smp.h>
 #include <printk.h>
 #include <assert.h>
 #include <screen.h>
 
 #define SCAUSE_IRQ_FLAG   (1UL << 63)
+
+int cpu_id;
 
 handler_t irq_table[IRQC_COUNT];
 handler_t exc_table[EXCC_COUNT];
@@ -15,7 +18,8 @@ handler_t exc_table[EXCC_COUNT];
 void interrupt_helper(regs_context_t *regs, uint64_t stval, uint64_t scause)
 {
     // TODO: [p2-task3] & [p2-task4] interrupt handler.
-    // call corresponding handler by the value of `scause`
+    // call corresponding handler by the value of `scause` 
+    cpu_id =  get_current_cpu_id();
     uint64_t scause_interrupt = scause & SCAUSE_IRQ_FLAG;
     uint64_t scause_exception_code = scause & ~SCAUSE_IRQ_FLAG;
     

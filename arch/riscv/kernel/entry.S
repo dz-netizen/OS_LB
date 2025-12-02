@@ -73,7 +73,7 @@
 .macro RESTORE_CONTEXT
   /* TODO: Restore all general purpose registers and sepc, sstatus */
   /* HINT: Pay attention to sp again! */
-  ld sp, PCB_KERNEL_SP(tp)
+  /*ld sp, PCB_KERNEL_SP(tp)*/  
 
   addi sp, sp, SWITCH_TO_SIZE
   ld t0, OFFSET_REG_SEPC(sp)
@@ -112,7 +112,11 @@
   ld t4, OFFSET_REG_T4(sp)
   ld t5, OFFSET_REG_T5(sp)
   ld t6, OFFSET_REG_T6(sp)  
-  
+ 
+  addi sp, sp, -(SWITCH_TO_SIZE)
+  sd   sp, PCB_KERNEL_SP(tp)
+
+  addi sp,sp,SWITCH_TO_SIZE
   ld sp, OFFSET_REG_SP(sp)
 
 .endm
