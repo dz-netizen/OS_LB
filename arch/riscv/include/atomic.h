@@ -29,6 +29,8 @@ static inline uint64_t atomic_swap_d(uint64_t val, ptr_t mem_addr)
 
 /* if *mem_addr == old_val, then *mem_addr = new_val, else return *mem_addr */
 static inline uint32_t atomic_cmpxchg(uint32_t old_val, uint32_t new_val, ptr_t mem_addr)
+/* static inline uint32_t atomic_cmpxchg(uint32_t old_val, uint32_t new_val, ptr_t mem_addr)
+>>>>>>> 347ac9667be18988db514b319f02a536414669b6
 {
     uint32_t ret;
     register unsigned int __rc;
@@ -43,10 +45,16 @@ static inline uint32_t atomic_cmpxchg(uint32_t old_val, uint32_t new_val, ptr_t 
           : "rJ" (old_val), "rJ" (new_val)
           : "memory");
     return ret;
+<<<<<<< HEAD
 }
 
 /* if *mem_addr == old_val, then *mem_addr = new_val, else return *mem_addr */
 static inline uint64_t atomic_cmpxchg_d(uint64_t old_val, uint64_t new_val, ptr_t mem_addr)
+} */
+
+/* if *mem_addr == old_val, then *mem_addr = new_val, else return *mem_addr */
+/* static inline uint64_t atomic_cmpxchg_d(uint64_t old_val, uint64_t new_val, ptr_t mem_addr)
+>>>>>>> 347ac9667be18988db514b319f02a536414669b6
 {
     uint64_t ret;
     register unsigned int __rc;
@@ -61,6 +69,9 @@ static inline uint64_t atomic_cmpxchg_d(uint64_t old_val, uint64_t new_val, ptr_
           : "rJ" (old_val), "rJ" (new_val)
           : "memory");
     return ret;
+<<<<<<< HEAD
 }
+=======
+} */
 
 #endif /* ATOMIC_H */

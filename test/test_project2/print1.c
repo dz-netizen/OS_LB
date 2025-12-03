@@ -25,3 +25,6 @@ int main(void)
 //         kernel_yield();
 //     }
 // }
+        sys_yield();
+    }
+}

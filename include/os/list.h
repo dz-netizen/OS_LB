@@ -65,4 +65,5 @@ static inline void list_delete_task(list_node_t* cur){
         cur->next=cur->prev=NULL;
     }
 }
+
 #endif

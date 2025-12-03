@@ -187,7 +187,7 @@ ENTRY(switch_to)
   ld s10, SWITCH_TO_S10(t0)
   ld s11, SWITCH_TO_S11(t0)
 
-#  addi sp, sp, SWITCH_TO_SIZE
+
   jr ra
 ENDPROC(switch_to)
 
@@ -199,6 +199,7 @@ ENTRY(ret_from_exception)
 
   RESTORE_CONTEXT
   sret 
+  /* HINT: remember to check your sp, does it point to the right address? */
 ENDPROC(ret_from_exception)
 
 ENTRY(exception_handler_entry)
@@ -208,10 +209,12 @@ ENTRY(exception_handler_entry)
 
   call lock_kernel 
 
+
   /* TODO: [p2-task3] load ret_from_exception into $ra so that we can return to
    * ret_from_exception when interrupt_help complete.
    */
   la ra, ret_from_exception
+
 
   /* TODO: [p2-task3] call interrupt_helper
    * NOTE: don't forget to pass parameters for it.
@@ -221,5 +224,6 @@ ENTRY(exception_handler_entry)
   csrr a1, CSR_STVAL
   csrr a2, CSR_SCAUSE
   j interrupt_helper 
+
 
 ENDPROC(exception_handler_entry)

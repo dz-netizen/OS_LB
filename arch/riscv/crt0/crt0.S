@@ -1,5 +1,6 @@
 #include <asm.h>
 .extern main
+
 .section ".entry_function","ax"
 ENTRY(_start)
 
@@ -39,6 +40,15 @@ L_clear_bss_done:
     /************************************************************/
     /* TODO: [P3] call sys_exit */ 
     call sys_exit
+
+
+    /* TODO: [p1-task3] enter main function */
+
+
+    /* TODO: [p1-task3] finish task and return to the kernel, replace this in p3-task2! */
+
+    /************************************************************/
+    /* TODO: [P3] call sys_exit */
     /************************************************************/
 // while(1) loop, unreachable here
 loop:

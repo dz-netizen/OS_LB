@@ -10,6 +10,10 @@
 
 static char blank[] = {"                                             "};
 
+/**
+ * NOTE: bios APIs is used for p2-task1 and p2-task2. You need to change
+ * to syscall APIs after implementing syscall in p2-task3!
+*/
 int main(void)
 {
     int print_location = 2;
@@ -32,7 +36,7 @@ int main(void)
         {
             sys_move_cursor(0, print_location);
             printf("> [TASK] Has acquired lock and running.(%d)\n", i);
-            // sys_yield();
+            sys_yield();
         }
 
         sys_move_cursor(0, print_location);
@@ -43,7 +47,7 @@ int main(void)
 
         sys_mutex_release(mutex_id);
 
-       //  sys_yield();
+        sys_yield();
     }
 
     return 0;

@@ -77,6 +77,9 @@ typedef struct pcb
 
     /* process id */
     pid_t pid;
+    
+    /* pgdir */ 
+    uintptr_t pgdir;
 
     /* BLOCK | READY | RUNNING */
     task_status_t status;
@@ -116,6 +119,7 @@ void do_sleep(uint32_t);
 void do_block(list_node_t * pcb_node, list_head *queue);
 void do_unblock(list_node_t *);
 void do_set_sche_workload(int remain_length);
+
 /************************************************************/
 /* TODO [P3-TASK1] exec exit kill waitpid ps*/
 #ifdef S_CORE

@@ -17,4 +17,7 @@ ENTRY(setup_exception)
     ld ra,0(sp)
     addi sp,sp,8
     jr ra
+
+  /* TODO: [p2-task4] enable interrupts globally */
+
 ENDPROC(setup_exception)

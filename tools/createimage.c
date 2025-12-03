@@ -141,6 +141,7 @@ static void create_image(int nfiles, char *files[])
 
         /* write padding bytes */
         /*
+>>>>>>> 347ac9667be18988db514b319f02a536414669b6
          * TODO:
          * 1. [p1-task3] do padding so that the kernel and every app program
          *  occupies the same number of sectors

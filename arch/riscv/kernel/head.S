@@ -53,6 +53,8 @@ s_start:
     la a1,0 
     jal main 
 
+  /* TODO: [p1-task2] setup C environment */
+
 
 loop:
   wfi

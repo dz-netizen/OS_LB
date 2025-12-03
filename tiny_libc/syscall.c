@@ -103,8 +103,7 @@ void sys_sleep(uint32_t time)
 void sys_set_sche_workload(int remain_length){
     // invoke_syscall(SYSCALL_SET_SCHE_WORKLOAD, remain_length, IGNORE, IGNORE, IGNORE, IGNORE)    ;
 }
-/************************************************************/
-/* Do not touch this comment. Reserved for future projects. */
+
 /************************************************************/
 #ifdef S_CORE
 pid_t  sys_exec(int id, int argc, uint64_t arg0, uint64_t arg1, uint64_t arg2)

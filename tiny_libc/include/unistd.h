@@ -4,6 +4,8 @@
 #include <stdint.h>
 typedef int32_t pid_t;
 
+typedef pid_t pthread_t;
+typedef uint64_t size_t;
 
 void sys_sleep(uint32_t time);
 void sys_yield(void);
@@ -16,6 +18,7 @@ int sys_mutex_init(int key);
 void sys_mutex_acquire(int mutex_idx);
 void sys_mutex_release(int mutex_idx);
 void sys_set_sche_workload(int remain_length);
+
 /************************************************************/
 /* TODO: [P3 task1] ps, getchar */
 void sys_ps(void);
@@ -33,6 +36,8 @@ int  sys_waitpid(pid_t pid);
 pid_t sys_getpid();
 void sys_write_ch(char c);
 void sys_clear();
+
+
 /* TODO: [P3 task2] barrier */ 
 int  sys_barrier_init(int key, int goal);
 void sys_barrier_wait(int bar_idx);
@@ -50,6 +55,13 @@ int sys_mbox_open(char * name);
 void sys_mbox_close(int mbox_id);
 int sys_mbox_send(int mbox_idx, void *msg, int msg_length);
 int sys_mbox_recv(int mbox_idx, void *msg, int msg_length);
+
+/* TODO: [P4 task4] free memory*/
+size_t sys_free_mem(void);
+/* TODO: [P4 task5] pipe*/
+int sys_pipe_open(const char *name);
+long sys_pipe_give_pages(int pipe_idx, void *src, size_t length);
+long sys_pipe_take_pages(int pipe_idx, void *dst, size_t length);
 /************************************************************/
 
 #endif

@@ -18,7 +18,6 @@
 #include <csr.h>
 #include <type.h>
 
-#define VERSION_BUF 50
 
 int version = 2; // version must between 0 and 9
 char buf[VERSION_BUF];
@@ -28,7 +27,30 @@ extern void ret_from_exception();
 // Task info array
 task_info_t tasks[TASK_MAXNUM];
 
+void cancel_tmp_map(){
+    // get root page direction 
+    PTE *pgdir = (PTE*)pa2kva(PGDIR_PA);
 
+    // scan all 2MB page segment 
+    for(uint64_t va = 0x50000000lu;va < 0x51000000lu;va+=(1lu<<21)){
+        uint64_t normalized_va = va & VA_MASK;
+        // the first level 
+        uint64_t vpn2 = normalized_va >> 30; // va[38:30]
+
+        // Page Middle Directory 
+        PTE pmd_pte = pgdir[vpn2];
+        if((pmd_pte & PTE_V) == 0){
+            continue;
+        }
+        PTE * pmd = (PTE *) pa2kva(get_pa(pmd_pte));
+        
+        // vpn1 = va[29:21] 
+        uint64_t vpn1 = (normalized_va >> 21) & 0x1ff;
+
+        pmd[vpn1] = 0;
+    }
+    pgdir[1] = 0;
+} 
 
 static void init_jmptab(void)
 {
@@ -52,6 +74,9 @@ static void init_jmptab(void)
     // TODO: [p2-task1] (S-core) initialize system call table.
     jmptab[WRITE]           = (long (*)())screen_write;
     jmptab[REFLUSH]         = (long (*)())screen_reflush;
+
+    // TODO: [p2-task1] (S-core) initialize system call table.
+
 }
 
 static void init_task_info(void)
@@ -82,6 +107,7 @@ static void init_task_info(void)
 void init_pcb_stack(
     ptr_t kernel_stack, ptr_t user_stack, ptr_t entry_point,
     pcb_t *pcb,int argc,char** argv)
+
 {
      /* TODO: [p2-task3] initialization of registers on kernel stack
       * HINT: sp, ra, sepc, sstatus
@@ -97,6 +123,7 @@ void init_pcb_stack(
     pt_regs->sepc    = (reg_t) entry_point;
     pt_regs->regs[10] = (reg_t) argc;   // a0
     pt_regs->regs[11] = (reg_t) argv;   // a1
+
 
     /* TODO: [p2-task1] set sp to simulate just returning from switch_to
      * NOTE: you should prepare a stack, and push some values to
@@ -116,6 +143,7 @@ void init_pcb_stack(
     //set up a fake scene
 	pt_switchto->regs[0]=(reg_t) ret_from_exception;	// return address
 	pt_switchto->regs[1]=(reg_t) pcb->kernel_sp;    // stack pointer
+
 }
 
 static void init_pcb(void)
@@ -155,6 +183,10 @@ static void init_pcb(void)
     current_running[0] = &pid0_pcb;
     current_running[1] = &s_pid0_pcb;
     
+
+
+    /* TODO: [p2-task1] remember to initialize 'current_running' */
+
 }
 
 static void init_syscall(void)
@@ -250,13 +282,16 @@ if(cur_cpu_id == 0){
     // NOTE: The function of sstatus.sie is different from sie's
     
 //    bios_set_timer(get_ticks()+TIMER_INTERVAL);
-    do_exec("shell", 0, NULL);
 
     unlock_kernel();
     wakeup_other_hart(NULL);
     
     lock_kernel();
     cpu_id = 0;
+
+    cancel_tmp_map();
+
+    do_exec("shell", 0, NULL);
 }
     else{
         lock_kernel();
@@ -273,94 +308,25 @@ if(cur_cpu_id == 0){
         printk("> [INIT] CPU 1 initialization succeeded.\n");
      unlock_kernel();  
 
-	// [p1-task2]
-/*	volatile int int_bios_getchar;
-	while(1){
-		int_bios_getchar=port_read_ch();
-		while(int_bios_getchar==-1){
-			int_bios_getchar=port_read_ch();
-		}
-		port_write_ch(int_bios_getchar);
-	}
-*/
+    /*
+     * Just start kernel with VM and print this string
+     * in the first part of task 1 of project 4.
+     * NOTE: if you use SMP, then every CPU core should call
+     *  `kernel_brake()` to stop executing!
+     */
+    printk("> [INIT] CPU #%u has entered kernel with VM!\n",
+        (unsigned int)get_current_cpu_id());
+    // TODO: [p4-task1 cont.] remove the brake and continue to start user processes.
+    kernel_brake();
+
+    // TODO: [p2-task4] Setup timer interrupt and enable all interrupt globally
+    // NOTE: The function of sstatus.sie is different from sie's
+    
+
 
     // TODO: Load tasks by either task id [p1-task3] or task name [p1-task4],
     //   and then execute them.
-/*	
-	//[p1-task3]
-	while(1){
-		volatile unsigned task_id=0;
-		volatile unsigned legal_flag=1;
-		volatile unsigned entry_addr;
-		volatile int	  ch;
-		
-		while(1){
-			ch=port_read_ch();
-			while(ch==-1){
-				ch=port_read_ch();
-			}
-			if(ch=='\n'||ch=='\r'){
-				break;
-			}
-			if(ch>'9'||ch<'0'){
-				legal_flag=0;
-				bios_putstr("wrong input\n");
-				break;
-			}
-			task_id=task_id*10+ch-'0';
-		}
-		 unsigned long task_num=*(unsigned short*)0x502001fa;
-		if(legal_flag==1&&task_id>=task_num){
-			legal_flag=0;
-			bios_putstr("task id out of range\n");
-		}
-		if(legal_flag==1){
-			bios_putstr("task begin\n");
-			entry_addr=load_task_img(task_id);
-			void (*entry_func)()=(void(*))entry_addr;
-			(*entry_func)();
-			bios_putstr("task end\n");
-		}
-	}
-*/
-    /*
-while (1) {
-    char taskname[32] = {0};      
-    int idx = 0;
-    int ch;
 
-    bios_putstr("Enter task name: ");
-    // read
-    while (1) {
-        ch = port_read_ch();
-        while (ch == -1) {
-            ch = port_read_ch();
-        }
-
-        if (ch == '\n' || ch == '\r') {
-            taskname[idx] = '\n';
-			taskname[idx+1]='\0';
-            break;
-        }
-
-        if (idx < 31) {             // 防止溢出
-            taskname[idx++] = (char)ch;
-        }
-    }
-	bios_putstr(taskname);
-    // load
-    bios_putstr("task begin\n");
-    uint64_t entry_addr = load_task_img(taskname);
-	
-    if (entry_addr != 0) {
-        void (*entry_func)() = (void (*)())entry_addr;
-        entry_func();          // 执行任务
-    } else {
-        bios_putstr("task not found\n");
-    }
-
-    bios_putstr("task end\n");
-}*/
     // Infinite while loop, where CPU stays in a low-power state (QAQQQQQQQQQQQ)
     while (1)
     {
@@ -370,6 +336,7 @@ while (1) {
         // If you do preemptive scheduling, they're used to enable CSR_SIE and wfi
         enable_preempt();
         asm volatile("wfi");
+
     }
 
     return 0;

@@ -145,7 +145,6 @@ int do_mbox_send(int mbox_idx, void * msg, int msg_length);
 int do_mbox_recv(int mbox_idx, void * msg, int msg_length);
 
 extern mutex_lock_t mlocks[LOCK_NUM];
-
 /************************************************************/
 
 #endif
