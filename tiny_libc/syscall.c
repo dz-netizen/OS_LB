@@ -258,4 +258,17 @@ int sys_mbox_recv(int mbox_idx, void *msg, int msg_length)
     /* TODO: [p3-task2] call invoke_syscall to implement sys_mbox_recv */
     return invoke_syscall(SYSCALL_MBOX_RECV, (long)mbox_idx, (long)msg, (long)msg_length, IGNORE, IGNORE);
 }
+
+int sys_pipe_open(const char *name){
+    ;
+}
+
+long sys_pipe_take_pages(int pipe_idx,void *dst,size_t length){
+    ;
+}
+
+long sys_pipe_give_pages(int pipe_idx,void *src,size_t length){
+    ;
+}
+
 /************************************************************/

@@ -19,10 +19,10 @@ static char plane7[] = {"        '-'      "};
 int main(void)
 {
     int j = 10;
-
+    int i;
     while (1)
     {
-        for (int i = 0; i < 50; i++)
+        for (i = 0; i < 50; i++)
         {
             /* move */
             sys_move_cursor(i, j + 0);
@@ -49,24 +49,24 @@ int main(void)
         // sys_yield();
 
         sys_move_cursor(0, j + 0);
-        printf("%s", blank);
+        printf("                                                                   ");
 
         sys_move_cursor(0, j + 1);
-        printf("%s", blank);
+        printf("                                                                   ");
 
         sys_move_cursor(0, j + 2);
-        printf("%s", blank);
+        printf("                                                                   ");
 
         sys_move_cursor(0, j + 3);
-        printf("%s", blank);
+        printf("                                                                   ");
 
         sys_move_cursor(0, j + 4);
-        printf("%s", blank);
+        printf("                                                                   ");
 
         sys_move_cursor(0, j + 5);
-        printf("%s", blank);
+        printf("                                                                   ");
 
         sys_move_cursor(0, j + 6);
-        printf("%s", blank);
+        printf("                                                                   ");
     }
 }

@@ -42,8 +42,7 @@ main:
 
 
 	// TODO: [p1-task2] jump to kernel to start UCAS-OS
-	li t2,kernel
-	jr t2
+	jal kernel 
 
 	/************************************************************/
 secondary:

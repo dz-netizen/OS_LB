@@ -6,8 +6,8 @@
 #include <asm.h>
 #include <csr.h>
 
-#define KERNEL_STACK		0x50500000
-#define S_KERNEL_STACK  0x50600000
+#define KERNEL_STACK		0xffffffc050500000
+#define S_KERNEL_STACK  0xffffffc050600000
 .extern main 
 
 .section ".entry_function","ax"
@@ -16,6 +16,8 @@ ENTRY(_start)
   csrw CSR_SIE, zero
   csrw CSR_SIP, zero
 
+  li t0, SR_SUM
+  csrs sstatus,t0
   /* TODO: [p1-task2] clear BSS for flat non-ELF images */
 
     // [p3-task3] smp 
@@ -38,7 +40,7 @@ L_clear_bss_done:
 
 /* set stack point */
 la tp , pid0_pcb  
-la sp,KERNEL_STACK
+li sp,KERNEL_STACK
 
 /* jump to main */
 la a0,0
@@ -47,7 +49,7 @@ jal main
 
 s_start:
     la tp , s_pid0_pcb
-    la sp , S_KERNEL_STACK 
+    li sp , S_KERNEL_STACK 
     
     la a0,0 
     la a1,0 

@@ -20,7 +20,6 @@
 
 
 int version = 2; // version must between 0 and 9
-char buf[VERSION_BUF];
 
 extern void ret_from_exception();
 
@@ -28,28 +27,16 @@ extern void ret_from_exception();
 task_info_t tasks[TASK_MAXNUM];
 
 void cancel_tmp_map(){
-    // get root page direction 
-    PTE *pgdir = (PTE*)pa2kva(PGDIR_PA);
+    PTE *pgdir = (PTE *)pa2kva(PGDIR_PA);
+    for (uint64_t va = 0x50000000lu; va < 0x51000000lu; va += 0x200000lu) {
+        va &= VA_MASK;
+        uint64_t vpn2 = va >> (NORMAL_PAGE_SHIFT + PPN_BITS*2);
+        uint64_t vpn1 = (va >> (NORMAL_PAGE_SHIFT + PPN_BITS*1)) & ((1<<PPN_BITS)-1);
 
-    // scan all 2MB page segment 
-    for(uint64_t va = 0x50000000lu;va < 0x51000000lu;va+=(1lu<<21)){
-        uint64_t normalized_va = va & VA_MASK;
-        // the first level 
-        uint64_t vpn2 = normalized_va >> 30; // va[38:30]
-
-        // Page Middle Directory 
-        PTE pmd_pte = pgdir[vpn2];
-        if((pmd_pte & PTE_V) == 0){
-            continue;
-        }
-        PTE * pmd = (PTE *) pa2kva(get_pa(pmd_pte));
-        
-        // vpn1 = va[29:21] 
-        uint64_t vpn1 = (normalized_va >> 21) & 0x1ff;
-
+        PTE *pmd = (PTE *)pa2kva(get_pa(pgdir[vpn2]));
+        // 表项置零
         pmd[vpn1] = 0;
     }
-    pgdir[1] = 0;
 } 
 
 static void init_jmptab(void)
@@ -84,10 +71,10 @@ static void init_task_info(void)
     // TODO: [p1-task4] Init 'tasks' array via reading app-info sector
     // NOTE: You need to get some related arguments from bootblock first
 
-    unsigned short task_num = *(unsigned short*)0x502001fa;
-	unsigned int  info_phyaddr=*(unsigned int*)0x502001f2;
-	unsigned int  info_size=*(unsigned int*)0x502001f6;
-    unsigned short kernel_sectors = *(unsigned short*)0x502001fc;
+    unsigned short task_num = *(unsigned short*)0xffffffc0502001fa;
+	unsigned int  info_phyaddr=*(unsigned int*)0xffffffc0502001f2;
+	unsigned int  info_size=*(unsigned int*)0xffffffc0502001f6;
+    unsigned short kernel_sectors = *(unsigned short*)0xffffffc0502001fc;
     unsigned int app_info_block_id =info_phyaddr/512;  // app-info 起始块
     unsigned int num_blocks = NBYTES2SEC(info_phyaddr+info_size)-app_info_block_id;                          
 	uint8_t buffer[num_blocks * SECTOR_SIZE];
@@ -119,7 +106,7 @@ void init_pcb_stack(
     pt_regs->regs[1] = (reg_t) entry_point;
     pt_regs->regs[2] = user_stack;
     pt_regs->regs[4] = (reg_t) pcb;
-    pt_regs->sstatus = SR_SPIE; // 0x00000020
+    pt_regs->sstatus = SR_SPIE| SR_SUM; // 0x00000020
     pt_regs->sepc    = (reg_t) entry_point;
     pt_regs->regs[10] = (reg_t) argc;   // a0
     pt_regs->regs[11] = (reg_t) argv;   // a1
@@ -229,6 +216,13 @@ static void init_syscall(void)
 }
 /************************************************************/
 
+static void kernel_brake(void)
+{
+    disable_interrupt();
+    while (1)
+        __asm__ volatile("wfi");
+}
+
 int main(void)
 {
     int cur_cpu_id = get_current_cpu_id();
@@ -289,6 +283,7 @@ if(cur_cpu_id == 0){
     lock_kernel();
     cpu_id = 0;
 
+    // cancel temple map 
     cancel_tmp_map();
 
     do_exec("shell", 0, NULL);
@@ -317,7 +312,7 @@ if(cur_cpu_id == 0){
     printk("> [INIT] CPU #%u has entered kernel with VM!\n",
         (unsigned int)get_current_cpu_id());
     // TODO: [p4-task1 cont.] remove the brake and continue to start user processes.
-    kernel_brake();
+    // kernel_brake();
 
     // TODO: [p2-task4] Setup timer interrupt and enable all interrupt globally
     // NOTE: The function of sstatus.sie is different from sie's

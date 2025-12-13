@@ -35,7 +35,6 @@
 #define SYSCALL_MBOX_SEND 54
 #define SYSCALL_MBOX_RECV 55
 
-#endif
 #define SYSCALL_SHM_GET 56
 #define SYSCALL_SHM_DT 57
 

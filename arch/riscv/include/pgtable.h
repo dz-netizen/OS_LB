@@ -2,6 +2,7 @@
 #define PGTABLE_H
 
 #include <type.h>
+#include <os/string.h>
 
 #define SATP_MODE_SV39 8
 #define SATP_MODE_SV48 9
@@ -70,6 +71,9 @@ static inline void set_satp(
 #define PPN_BITS 9lu
 #define NUM_PTE_ENTRY (1 << PPN_BITS)
 
+#define KVA_OFFSET 0xffffffc000000000
+
+
 typedef uint64_t PTE;
 
 /* Translation between physical addr and kernel virtual addr */
@@ -89,24 +93,23 @@ static inline uintptr_t pa2kva(uintptr_t pa)
 static inline uint64_t get_pa(PTE entry)
 {
     /* TODO: [P4-task1] */ 
-    uint64_t pfn = (entry >> 10) & ((1ULL <<44 ) -1); 
-    return pfn;
+    uint64_t pa = ((entry >> 10) & ((1ULL <<44 ) -1)) << 12; 
+    return pa ;
 }
 
 /* Get/Set page frame number of the `entry` */
 static inline long get_pfn(PTE entry)
 {
     /* TODO: [P4-task1] */ 
-    return (long) (entry - _PAGE_PFN_SHIFT);
-
+    return (long)( (entry >> _PAGE_PFN_SHIFT) & ((1ULL << 44) - 1) );
 }
 static inline void set_pfn(PTE *entry, uint64_t pfn)
 {
     /* TODO: [P4-task1] */ 
     // clear PFN 
-    *entry &= ~(((1ULL << 44) - 1) << _PAGE_PFN_SHIFT); 
-    // set new PFN 
-    *entry |= (pfn & ((1ULL << 44) - 1)) << _PAGE_PFN_SHIFT;  
+    *entry &= ~(((1ULL << 44) - 1) << _PAGE_PFN_SHIFT);
+    // 设置新的 PPN
+    *entry |= (pfn & ((1ULL << 44) - 1)) << _PAGE_PFN_SHIFT;
 
 }
 
@@ -126,7 +129,7 @@ static inline void set_attribute(PTE *entry, uint64_t bits)
 static inline void clear_pgdir(uintptr_t pgdir_addr)
 {
     /* TODO: [P4-task1] */ 
-    bzero((void*) pgdir_addr,NORMAL_PAGE_SIZE);
+    bzero((void*)pgdir_addr, NORMAL_PAGE_SIZE);
 }
 
 static inline uintptr_t get_pteptr_of(uintptr_t va, uintptr_t pgdir_va){

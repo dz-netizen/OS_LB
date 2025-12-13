@@ -5,7 +5,6 @@
 #include <atomic.h>
 #include <os/string.h>
 
-mutex_lock_t mlocks[LOCK_NUM];
 barrier_t barriers[BARRIER_NUM];
 condition_t conds[CONDITION_NUM];
 mutex_lock_t mlocks[LOCK_NUM];
@@ -17,7 +16,7 @@ mailbox_t mbox[MBOX_NUM];
 
 void init_locks(void)
 {
-    /* TODO: [p2-task2] initialize mlocks */ 
+    /* TODO: [p2-task2] initialize mlocks*/  
     for(int i=0;i<LOCK_NUM;i++){
       mlocks[i].lock.status=UNLOCKED;
       mlocks[i].block_queue.prev=mlocks[i].block_queue.next=&(mlocks[i].block_queue);

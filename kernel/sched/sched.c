@@ -20,14 +20,16 @@ const ptr_t pid0_stack = INIT_KERNEL_STACK + PAGE_SIZE;
 pcb_t pid0_pcb = {
     .pid = 0,
     .kernel_sp = (ptr_t)pid0_stack,
-    .user_sp = (ptr_t)pid0_stack
+    .user_sp = (ptr_t)pid0_stack,
+    .pgdir = 0xffffffc051000000
 };
 
 const ptr_t s_pid0_stack = INIT_KERNEL_STACK + 2*PAGE_SIZE;
 pcb_t s_pid0_pcb = {
     .pid = 0,
     .kernel_sp = (ptr_t)s_pid0_stack,
-    .user_sp = (ptr_t)s_pid0_stack
+    .user_sp = (ptr_t)s_pid0_stack,
+    .pgdir   = 0xffffffc051000000
 };
 
 
@@ -72,6 +74,12 @@ void do_scheduler(void)
     
     // TODO: [p2-task1] switch_to current_running[cpu_id]
     current_running[cpu_id]=ready_pcb;
+
+    set_satp(SATP_MODE_SV39, 
+             current_running[cpu_id]->pid,
+             kva2pa(current_running[cpu_id]->pgdir) >> NORMAL_PAGE_SHIFT);
+    local_flush_tlb_all();
+
     switch_to(cur_pcb,ready_pcb);
     screen_move_cursor(current_running[cpu_id]->cursor_x,current_running[cpu_id]->cursor_y);
 }
@@ -161,34 +169,46 @@ pid_t do_exec(char* name , int argc,char ** argv){
     index = search_free_pcb();
     if(index == -1 ) return 0;
 
+    uintptr_t pgdir = allocPage(1);
+    *(uint64_t*) pgdir = 0;
+    clear_pgdir(pgdir);
+    share_pgtable(pgdir,pa2kva(PGDIR_PA));
+
+
     uint64_t entry_point;
-    entry_point = load_task_img(name);
+    entry_point = load_task_img(name,pgdir);
     if(entry_point == 0) return 0;
     
     pcb[index].pid= process_id;
-    pcb[index].kernel_sp = allocKernelPage(1)+PAGE_SIZE;
-    pcb[index].user_sp   = allocUserPage(1)+PAGE_SIZE;
+    pcb[index].kernel_sp = (reg_t)(allocPage(1)+PAGE_SIZE);
+    pcb[index].user_sp   = (reg_t)(USER_STACK_ADDR + PAGE_SIZE);
     pcb[index].status    = TASK_READY;
     pcb[index].cursor_x  =0;
     pcb[index].cursor_y  =0;
     pcb[index].wakeup_time=0; 
     pcb[index].list.prev = pcb[index].list.next = NULL;
     pcb[index].wait_list.prev = pcb[index].wait_list.next = &pcb[index].wait_list;
-   
+    pcb[index].pgdir = pgdir;
+
     // argc,argv
-    uint64_t user_sp_ptr = pcb[index].user_sp;
-    user_sp_ptr = user_sp_ptr - argc * sizeof(char *);
-    char** argv_ptr =(char**) user_sp_ptr;
+    uint64_t user_sp = alloc_page_helper(USER_STACK_ADDR,pgdir)+PAGE_SIZE;
+    uint64_t user_sp_ptr = user_sp;
+
+    user_sp = user_sp - argc * sizeof(char *);
+    char** argv_ptr =(char**) user_sp;
 
     for(int i = argc -1;i >=0;i--){
-        user_sp_ptr = user_sp_ptr - strlen(argv[i]) - 1; // '\0'
-        argv_ptr[i] = (char*) user_sp_ptr;
-        strcpy((char*)user_sp_ptr,argv[i]);
+        user_sp = user_sp - strlen(argv[i]) - 1; // '\0'
+        argv_ptr[i] = (char*)(pcb[index].user_sp - (user_sp_ptr - user_sp));
+        strcpy((char*)user_sp,argv[i]);
     }
 
     //padding
-    pcb[index].user_sp = ALIGN_DOWN(user_sp_ptr,128);
-
+    user_sp = ALIGN_DOWN(user_sp,128);
+    
+    argv_ptr = (char**)(pcb[index].user_sp - sizeof(char*) * argc);
+   
+    pcb[index].user_sp -= (user_sp_ptr - user_sp);
     //initialize kernel stack 
     init_pcb_stack(pcb[index].kernel_sp,pcb[index].user_sp,entry_point,&pcb[index],argc,argv_ptr);
     //add to ready queue 
@@ -210,6 +230,10 @@ int do_kill(pid_t pid){
 
 void do_exit(void){
     current_running[cpu_id]->status = TASK_EXITED;
+    
+    set_satp(SATP_MODE_SV39, 0, PGDIR_PA >> NORMAL_PAGE_SHIFT);
+    local_flush_tlb_all();
+
     release_pcb(current_running[cpu_id]);
     do_scheduler();
 }

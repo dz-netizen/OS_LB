@@ -37,7 +37,7 @@
 #define MEM_SIZE 32
 #define PAGE_SIZE 4096 // 4K
 #define INIT_KERNEL_STACK 0xffffffc052000000
-#define FREEMEM_KERNEL (INIT_KERNEL_STACK+PAGE_SIZE)
+#define FREEMEM_KERNEL (INIT_KERNEL_STACK+5*PAGE_SIZE)
 
 /* Rounding; only works for n = power of two */
 #define ROUND(a, n)     (((((uint64_t)(a))+(n)-1)) & ~((n)-1))
@@ -52,7 +52,7 @@ void freePage(ptr_t baseAddr);
 // NOTE: only need for S-core to alloc 2MB large page
 #ifdef S_CORE
 #define LARGE_PAGE_FREEMEM 0xffffffc056000000
-#define USER_STACK_ADDR 0x400000
+// #define USER_STACK_ADDR 0x400000
 extern ptr_t allocLargePage(int numPage);
 #else
 // NOTE: A/C-core

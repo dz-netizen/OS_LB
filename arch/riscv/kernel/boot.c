@@ -18,8 +18,7 @@ static uintptr_t ARRTIBUTE_BOOTKERNEL alloc_page()
 static void ARRTIBUTE_BOOTKERNEL map_page(uint64_t va, uint64_t pa, PTE *pgdir)
 {
     va &= VA_MASK;
-    uint64_t vpn2 =
-        va >> (NORMAL_PAGE_SHIFT + PPN_BITS + PPN_BITS);
+    uint64_t vpn2 = va >> (NORMAL_PAGE_SHIFT + PPN_BITS + PPN_BITS);
     uint64_t vpn1 = (vpn2 << PPN_BITS) ^
                     (va >> (NORMAL_PAGE_SHIFT + PPN_BITS));
     if (pgdir[vpn2] == 0) {
@@ -77,7 +76,7 @@ int ARRTIBUTE_BOOTKERNEL boot_kernel(unsigned long mhartid)
     }
 
     /* enter kernel */
-    ((kernel_entry_t)pa2kva(_start))(mhartid);
+    ((kernel_entry_t)pa2kva((uintptr_t)_start))(mhartid);
 
     return 0;
 }
