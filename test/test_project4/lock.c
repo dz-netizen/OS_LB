@@ -20,8 +20,9 @@ int main(int argc, char *argv[])
     while (1)
     {
         sys_move_cursor(0, print_location);
-        printf("%s", blank);
-
+        // printf("%s", blank);
+        printf("                                             ");
+        
         sys_move_cursor(0, print_location);
         printf("> [TASK] Applying for a lock.\n");
 

@@ -100,6 +100,52 @@ uintptr_t alloc_page_helper(uintptr_t va, uintptr_t pgdir)
     return pa2kva(get_pa(pte[vpn0]));
 }
 
+uintptr_t map_page_helper(uintptr_t va,uintptr_t pa, uintptr_t pgdir)
+{
+    // TODO [P4-task1] alloc_page_helper: 
+    va = va & VA_MASK;
+    uint64_t vpn2 = va >> (NORMAL_PAGE_SHIFT + PPN_BITS*2);
+    uint64_t vpn1 = (va >> (NORMAL_PAGE_SHIFT + PPN_BITS*1)) & ((1<<PPN_BITS)-1);
+    uint64_t vpn0 = (va >> (NORMAL_PAGE_SHIFT + PPN_BITS*0)) & ((1<<PPN_BITS)-1);
+   
+    // first level
+    PTE *pgd= (PTE*)pgdir;
+    
+    if(pgd[vpn2] ==0){
+        set_pfn(&pgd[vpn2],kva2pa(allocPage(1))>> NORMAL_PAGE_SHIFT);
+        set_attribute(&pgd[vpn2],
+                      _PAGE_PRESENT | _PAGE_USER);
+        clear_pgdir(pa2kva(get_pa(pgd[vpn2])));
+    }
+
+    // middle level
+    PTE *pmd = (PTE*)pa2kva(get_pa(pgd[vpn2]));
+
+    if(pmd[vpn1] ==0){
+        set_pfn(&pmd[vpn1],kva2pa(allocPage(1))>> NORMAL_PAGE_SHIFT);
+        set_attribute(&pmd[vpn1],
+                      _PAGE_PRESENT | _PAGE_USER);
+        clear_pgdir(pa2kva(get_pa(pmd[vpn1])));
+    }
+    
+    // third level
+    PTE *pte = (PTE*)pa2kva(get_pa(pmd[vpn1]));
+    if (pa== 0){
+        pte[vpn0] = 0;
+        return 1;
+    }
+    else if(pte[vpn0] == 0){ 
+    set_pfn(&pte[vpn0], pa>> NORMAL_PAGE_SHIFT);
+    }
+    // 设置页表项权限：读、写、执行、用户态、访问位、脏位
+    set_attribute(&pte[vpn0],
+        _PAGE_PRESENT | _PAGE_READ | _PAGE_WRITE | _PAGE_EXEC |
+        _PAGE_ACCESSED | _PAGE_DIRTY | _PAGE_USER);
+
+    return 1;
+}
+
+
 uintptr_t shm_page_get(int key)
 {
     // TODO [P4-task4] shm_page_get:

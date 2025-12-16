@@ -132,7 +132,7 @@ static inline void clear_pgdir(uintptr_t pgdir_addr)
     bzero((void*)pgdir_addr, NORMAL_PAGE_SIZE);
 }
 
-static inline uintptr_t get_pteptr_of(uintptr_t va, uintptr_t pgdir_va){
+static inline uintptr_t get_pte_of(uintptr_t va, uintptr_t pgdir_va){
     va &= VA_MASK;
     uint64_t vpn2 = va >> (NORMAL_PAGE_SHIFT + PPN_BITS + PPN_BITS); 
     uint64_t vpn1 = (vpn2 << PPN_BITS) ^ (va >> (NORMAL_PAGE_SHIFT + PPN_BITS));
