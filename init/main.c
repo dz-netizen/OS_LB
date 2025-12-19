@@ -10,9 +10,14 @@
 #include <os/string.h>
 #include <os/mm.h>
 #include <os/time.h>
+<<<<<<< HEAD
 #include <os/smp.h> 
+=======
+#include <os/ioremap.h>
+>>>>>>> 6486783a825dd42ca7e8ba5b3198bddc0eefac3e
 #include <sys/syscall.h>
 #include <screen.h>
+#include <e1000.h>
 #include <printk.h>
 #include <assert.h>
 #include <csr.h>
@@ -246,8 +251,17 @@ if(cur_cpu_id == 0){
     init_pcb();
     printk(">> [INIT] PCB initialization succeeded.\n");
 
-    // Read CPU frequency (｡•ᴗ-)_
+    // Read Flatten Device Tree (｡•ᴗ-)_
     time_base = bios_read_fdt(TIMEBASE);
+    e1000 = (volatile uint8_t *)bios_read_fdt(EHTERNET_ADDR);
+    uint64_t plic_addr = bios_read_fdt(PLIC_ADDR);
+    uint32_t nr_irqs = (uint32_t)bios_read_fdt(NR_IRQS);
+    printk("> [INIT] e1000: %lx, plic_addr: %lx, nr_irqs: %lx.\n", e1000, plic_addr, nr_irqs);
+
+    // IOremap
+    plic_addr = (uintptr_t)ioremap((uint64_t)plic_addr, 0x4000 * NORMAL_PAGE_SIZE);
+    e1000 = (uint8_t *)ioremap((uint64_t)e1000, 8 * NORMAL_PAGE_SIZE);
+    printk("> [INIT] IOremap initialization succeeded.\n");
 
     // Init lock mechanism o(´^｀)o
     init_locks();
@@ -268,6 +282,14 @@ if(cur_cpu_id == 0){
     // Init interrupt (^_^)
     init_exception();
     printk("> [INIT] Interrupt processing initialization succeeded.\n");
+
+    // TODO: [p5-task4] Init plic
+    // plic_init(plic_addr, nr_irqs);
+    // printk("> [INIT] PLIC initialized successfully. addr = 0x%lx, nr_irqs=0x%x\n", plic_addr, nr_irqs);
+
+    // Init network device
+    e1000_init();
+    printk("> [INIT] E1000 device initialized successfully.\n");
 
     // Init system call table (0_0)
     init_syscall();

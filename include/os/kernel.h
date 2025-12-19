@@ -3,6 +3,7 @@
 
 #include <type.h>
 #include <common.h>
+#include <pgtable.h>
 
 #include <pgtable.h>
 
