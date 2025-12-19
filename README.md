@@ -170,7 +170,44 @@ else:
 
 ---
 
-##### task1
+
+## 虚拟内存实现说明（kernel/mm）
+
+
+**总体设计**
+- 使用 3 级页表（根据 `pgtable.h` 的常量，按 RISC-V SV39 风格划分）。
+- 内核采用简易页分配器：`allocPage()` 从内核自由区分配物理页（返回 KVA）。
+- 用户地址空间内存由 `uva_allocPage()` 管理，配合 `alloc_info_t` 描述每个用户页的元信息。
+
+**关键数据结构（位于 `include/os/mm.h` 与 `kernel/mm/mm.c`）**
+- `alloc_info_t alloc_info[USER_PAGE_MAX_NUM]`：每个条目包含 `uva`、`pa`、`on_disk_sec`、`pgdir_id`、链表节点等。
+- 三个链表头：`in_mem_list`（驻留内存页）、`swap_out_list`（已换出但记录仍在）、`free_list`（空闲描述符）。
+- 全局计数：`page_cnt`（已分配的页面计数），`image_end_sec`（镜像/交换区的下一可用扇区）。
+
+**主要函数与职责**
+- `allocPage(int numPage)`：为内核分配物理页（返回 KVA）。
+- `alloc_page_helper(...)` / `map_page_helper(...)`：负责创建页表项，或把指定物理页（PA）映射到给定虚拟地址（VA）。
+- `page_fault_alloc_page_helper(...)`：在页缺失（page fault）时被触发，调用 `uva_allocPage` 分配或换入页并建立页表映射。
+- `uva_allocPage(int numPage, uintptr_t uva)`：核心的用户页分配/换入逻辑。
+    - Case 1（Swap-in）：若在 `swap_out_list` 找到同一 `uva`，则触发换入流程：先调用 `swapPage()` 回收一个物理页（PA），再把磁盘数据读回到该 PA，修复页表。
+    - Case 2（首次分配）：从 `free_list` 取描述符并分配新的物理页（若未满）。
+    - Case 3（内存已满）：调用 `swapPage()` 置换出一个页面，复用其 PA 给新页。
+- `swapPage()`：页面置换逻辑 —— 选择 victim、把其内容写回磁盘、将描述符从 `in_mem_list` 转到 `swap_out_list`，并清理页表/刷新 TLB。
+
+**与 BIOS I/O 的约定**
+- `bios_sd_read` / `bios_sd_write` 接口期望传入内核虚拟地址（KVA）；因此 I/O 调用处必须使用 `pa2kva(pa)`。
+- 代码中已经修改为使用 `pa2kva(...)` 以保证正确的内存地址传给 BIOS。
+
+**已知并修复的问题（历史）**
+1. 某些日志显示 `write PA=0`：原因是 `alloc_info` 条目在 `pa` 尚未初始化时就加入 `in_mem_list`，被 `swapPage()` 选为 victim。修复：延后把新条目加入 `in_mem_list`，直到 `pa` 被设置完成。
+2. 同一物理页被多个描述符引用并重复写磁盘：原因是把 victim 的 `pa` 直接分配给新条目但没有把原 victim 的 `pa` 清零，导致重复引用。修复：在把 `victim->pa` 赋给新条目后，将 `victim->pa = 0` 并在 `swapPage()` 的 victim 选择处跳过 `pa==0` 条目。
+3. BIOS I/O 使用物理地址（PA）而非 KVA：已改为 `pa2kva(pa)`。
+
+这些修复位于 `kernel/mm/mm.c`，主要改动点：
+- 延后 `list_add_task(&in_mem_list, ...)` 的位置，保证 `pa` 已有效。
+- 在分配到 victim->pa 后，立即把 `victim->pa` 清零。
+- `swapPage()` 现在从 `in_mem_list` 的尾部（最旧条目）选择 victim，并跳过 `pa==0` 条目，从而近似实现 LRU/oldest-first 策略并避免重复换出。
+
 
 ```c
 //==========debug1=============
@@ -191,5 +228,8 @@ U(User) 代表用户权限。该位为0时，于User特权级对此页面的访�
 //==========debug3============
 -O2条件下编译 fly.c中blank被优化。
 ```
+
+
+
 
 

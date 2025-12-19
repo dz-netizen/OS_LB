@@ -13,6 +13,9 @@
 #define BOOT_LOADER_SIG_OFFSET 0x1fe
 #define OS_SIZE_LOC (BOOT_LOADER_SIG_OFFSET - 2)
 #define APP_INFO_ADDR_LOC (BOOT_LOADER_SIG_OFFSET - 10)
+#define SWAP_START 0x1e0
+#define SWAP_SIZE 131072
+
 #define BOOT_LOADER_SIG_1 0x55
 #define BOOT_LOADER_SIG_2 0xaa
 
@@ -163,8 +166,16 @@ static void create_image(int nfiles, char *files[])
         fclose(fp);
         files++;
     }
-    write_img_info(nbytes_kernel, taskinfo, tasknum, img,&phyaddr);
 
+    write_img_info(nbytes_kernel, taskinfo, tasknum, img,&phyaddr);
+    
+    int offset = NBYTES2SEC(phyaddr);
+    fseek(img, SWAP_START, SEEK_SET);
+    fwrite(&offset, 4, 1, img);
+    phyaddr += tasknum*sizeof(task_info_t);
+    fseek(img, phyaddr, SEEK_SET);
+    write_padding(img, &phyaddr, (offset+SWAP_SIZE) * SECTOR_SIZE);   
+    
     fclose(img);
 }
 

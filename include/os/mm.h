@@ -28,6 +28,8 @@
 
 #include <type.h>
 #include <pgtable.h>
+#include <os/sched.h>
+#include <os/list.h>
 
 #define INIT_USER_STACK 0x52500000
 #define FREEMEM_USER INIT_USER_STACK
@@ -68,6 +70,45 @@ extern uintptr_t alloc_page_helper(uintptr_t va, uintptr_t pgdir);
 uintptr_t shm_page_get(int key);
 void shm_page_dt(uintptr_t addr);
 
+#define USER_PAGE_MAX_NUM 128
+#define KERN_PAGE_MAX_NUM 4 
 
+typedef struct{
+    list_node_t lnode;
+    uint64_t uva;
+    uint64_t pa;
+    int on_disk_sec;
+    int pgdir_id;
+} alloc_info_t;
 
+extern alloc_info_t alloc_info[USER_PAGE_MAX_NUM];
+
+extern list_head in_mem_list;
+extern list_head swap_out_list;
+extern list_head free_list;
+extern uintptr_t page_fault_alloc_page_helper(uintptr_t va, uintptr_t pgdir);
+
+extern void init_uva_alloc();
+extern alloc_info_t* swapPage();
+extern ptr_t uva_allocPage(int numPage, uintptr_t uva);
+
+extern uint64_t image_end_sec;
+extern uintptr_t uva2pa(uintptr_t uva);
+extern int page_cnt;
+extern int pgdir_id;
+
+static inline int get_pgdir_id(uintptr_t pgdir)
+{
+    for (int i = 0; i < NUM_MAX_TASK; i++) {
+        if (pcb[i].pgdir == pgdir)
+            return i;
+    }
+
+    /* 理论上不应到达这里 */
+    return -1;
+}
+static inline alloc_info_t* lnode2info(list_node_t *lnode)
+{
+    return (alloc_info_t *)lnode;
+}
 #endif /* MM_H */

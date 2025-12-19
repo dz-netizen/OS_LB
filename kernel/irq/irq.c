@@ -94,7 +94,7 @@ void handle_other(regs_context_t *regs, uint64_t stval, uint64_t scause)
     assert(0);
 }
 void handle_page_fault(regs_context_t *regs,uint64_t stval,uint64_t scause){
-    alloc_page_helper(stval,current_running[cpu_id]->pgdir);
+    page_fault_alloc_page_helper(stval,current_running[cpu_id]->pgdir);
     local_flush_tlb_all();
 }
 

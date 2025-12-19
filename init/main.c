@@ -26,6 +26,8 @@ extern void ret_from_exception();
 // Task info array
 task_info_t tasks[TASK_MAXNUM];
 
+uint64_t image_end_sec; // 镜像结束的扇区
+
 void cancel_tmp_map(){
     PTE *pgdir = (PTE *)pa2kva(PGDIR_PA);
     for (uint64_t va = 0x50000000lu; va < 0x51000000lu; va += 0x200000lu) {
@@ -235,6 +237,10 @@ if(cur_cpu_id == 0){
 
     // Init task information (〃'▽'〃)
     init_task_info();
+    
+    image_end_sec =(uint64_t)*(unsigned*) 0xffffffc0502001e0;
+    
+    init_uva_alloc();
 
     // Init Process Control Blocks |•'-'•) ✧
     init_pcb();

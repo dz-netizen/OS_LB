@@ -88,7 +88,6 @@ static inline uintptr_t pa2kva(uintptr_t pa)
     /* TODO: [P4-task1] */ 
     return pa + KVA_OFFSET;
 }
-
 /* get physical page addr from PTE 'entry' */
 static inline uint64_t get_pa(PTE entry)
 {
