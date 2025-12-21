@@ -36,7 +36,7 @@ int main(void)
 
     for(int i = 0; i < 4; i++) {
         sys_net_send(addr[i], len[i]);
-        sys_move_cursor(0, print_location);
+        sys_move_cursor(0, print_location+i+1);
         printf("> [SEND] totally send package %d/%d !         \n", i + 1, 4);
     }
 

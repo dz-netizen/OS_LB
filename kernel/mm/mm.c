@@ -151,6 +151,40 @@ uintptr_t map_page_helper(uintptr_t va,uintptr_t pa, uintptr_t pgdir)
     return 1;
 }
 
+uintptr_t kernel_map_page_helper(uintptr_t va,uintptr_t pa, uintptr_t pgdir)
+{
+    // TODO [P4-task1] alloc_page_helper: 
+    va = va & VA_MASK;
+    uint64_t vpn2 = va >> (NORMAL_PAGE_SHIFT + PPN_BITS*2);
+    uint64_t vpn1 = (va >> (NORMAL_PAGE_SHIFT + PPN_BITS*1)) & ((1<<PPN_BITS)-1);
+   
+    // first level
+    PTE *pgd= (PTE*)pgdir;
+    
+    if(pgd[vpn2] ==0){
+        set_pfn(&pgd[vpn2],kva2pa(allocPage(1))>> NORMAL_PAGE_SHIFT);
+        set_attribute(&pgd[vpn2],
+                      _PAGE_PRESENT);
+        clear_pgdir(pa2kva(get_pa(pgd[vpn2])));
+    }
+
+    // middle level
+    PTE *pmd = (PTE*)pa2kva(get_pa(pgd[vpn2]));
+
+    if (pa== 0){
+        pmd[vpn1] = 0;
+        return 1;
+    }
+    else if (pmd[vpn1] ==0){
+        set_pfn(&pmd[vpn1],pa>> NORMAL_PAGE_SHIFT);
+            set_attribute(&pmd[vpn1],
+            _PAGE_PRESENT | _PAGE_READ | _PAGE_WRITE | _PAGE_EXEC |
+            _PAGE_ACCESSED | _PAGE_DIRTY );
+        return 1;
+    }
+
+    return 0;
+}
 
 LIST_HEAD(in_mem_list);
 LIST_HEAD(swap_out_list);
@@ -276,7 +310,7 @@ ptr_t uva_allocPage(int numPage, uintptr_t uva)
     /* =====================================================
      * Case 2: 物理内存未满 —— 直接分配新页
      * ===================================================== */
-    if (page_cnt < KERN_PAGE_MAX_NUM) {
+    if (page_cnt < USER_PAGE_MAX_NUM) {
         page_cnt++;
         free_page_info->pa = kva2pa(allocPage(1));
         list_add_task(&in_mem_list,free_node);

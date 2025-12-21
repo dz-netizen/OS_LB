@@ -10,6 +10,7 @@
 #include <os/loader.h>
 #include <os/task.h>
 #include <os/irq.h>
+#include <os/net.h>
 
 #define ALIGN_DOWN(x,n) ((x) & ~((n) - 1))
 
@@ -47,7 +48,8 @@ void do_scheduler(void)
     // TODO: [p2-task3] Check sleep queue to wake up PCBs
      check_sleeping();
     /************************************************************/
-    // TODO: [p5-task3] Check send/recv queue to unblock PCBs
+    // [p5-task3] Check send/recv queue to unblock PCBs
+    // net_check_queues();
     /************************************************************/
 
     // TODO: [p2-task1] Modify the current_running[cpu_id] pointer.

@@ -87,6 +87,7 @@ extern list_head in_mem_list;
 extern list_head swap_out_list;
 extern list_head free_list;
 extern uintptr_t page_fault_alloc_page_helper(uintptr_t va, uintptr_t pgdir);
+extern uintptr_t kernel_map_page_helper(uintptr_t va,uintptr_t pa, uintptr_t pgdir);
 
 extern void init_uva_alloc();
 extern alloc_info_t* swapPage();
@@ -111,4 +112,6 @@ static inline alloc_info_t* lnode2info(list_node_t *lnode)
 {
     return (alloc_info_t *)lnode;
 }
+
+
 #endif /* MM_H */

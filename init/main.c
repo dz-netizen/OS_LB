@@ -10,11 +10,8 @@
 #include <os/string.h>
 #include <os/mm.h>
 #include <os/time.h>
-<<<<<<< HEAD
 #include <os/smp.h> 
-=======
 #include <os/ioremap.h>
->>>>>>> 6486783a825dd42ca7e8ba5b3198bddc0eefac3e
 #include <sys/syscall.h>
 #include <screen.h>
 #include <e1000.h>
@@ -22,7 +19,7 @@
 #include <assert.h>
 #include <csr.h>
 #include <type.h>
-
+#include <os/net.h>
 
 int version = 2; // version must between 0 and 9
 
@@ -220,6 +217,9 @@ static void init_syscall(void)
     syscall[SYSCALL_MBOX_CLOSE]      =  (long (*)())do_mbox_close;
     syscall[SYSCALL_MBOX_SEND]       =  (long (*)())do_mbox_send;
     syscall[SYSCALL_MBOX_RECV]       =  (long (*)())do_mbox_recv;
+
+    syscall[SYSCALL_NET_SEND]        =  (long (*)())do_net_send;
+    syscall[SYSCALL_NET_RECV]        =  (long (*)())do_net_recv;    
 }
 /************************************************************/
 
@@ -253,7 +253,8 @@ if(cur_cpu_id == 0){
 
     // Read Flatten Device Tree (｡•ᴗ-)_
     time_base = bios_read_fdt(TIMEBASE);
-    e1000 = (volatile uint8_t *)bios_read_fdt(EHTERNET_ADDR);
+    //从中读取e1000=MAC内部寄存器起始地址
+    e1000 = (volatile uint8_t *)bios_read_fdt(ETHERNET_ADDR); 
     uint64_t plic_addr = bios_read_fdt(PLIC_ADDR);
     uint32_t nr_irqs = (uint32_t)bios_read_fdt(NR_IRQS);
     printk("> [INIT] e1000: %lx, plic_addr: %lx, nr_irqs: %lx.\n", e1000, plic_addr, nr_irqs);
@@ -283,7 +284,7 @@ if(cur_cpu_id == 0){
     init_exception();
     printk("> [INIT] Interrupt processing initialization succeeded.\n");
 
-    // TODO: [p5-task4] Init plic
+    // // TODO: [p5-task4] Init plic
     // plic_init(plic_addr, nr_irqs);
     // printk("> [INIT] PLIC initialized successfully. addr = 0x%lx, nr_irqs=0x%x\n", plic_addr, nr_irqs);
 

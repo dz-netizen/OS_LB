@@ -8,6 +8,8 @@
 #include <assert.h>
 #include <screen.h>
 #include <os/mm.h>
+#include <plic.h>
+#include <os/net.h>
 
 #define SCAUSE_IRQ_FLAG   (1UL << 63)
 
@@ -42,8 +44,16 @@ void handle_irq_timer(regs_context_t *regs, uint64_t stval, uint64_t scause)
 
 void handle_irq_ext(regs_context_t *regs, uint64_t stval, uint64_t scause)
 {
-    // TODO: [p5-task4] external interrupt handler.
-    // Note: plic_claim and plic_complete will be helpful ...
+    // External interrupt handler: claim from PLIC and dispatch.
+    uint32_t hwirq;
+    while ((hwirq = plic_claim()) != 0) {
+        if (hwirq == PLIC_E1000_QEMU_IRQ || hwirq == PLIC_E1000_PYNQ_IRQ) {
+            net_handle_irq();
+        }else{
+            handle_other(regs, stval, scause);
+        }
+        plic_complete(hwirq);
+    }
 }
 
 void init_exception()
@@ -70,8 +80,8 @@ void init_exception()
     irq_table[IRQC_S_TIMER]          = handle_irq_timer;
     irq_table[IRQC_M_TIMER]          = handle_other;
     irq_table[IRQC_U_EXT]            = handle_other;
-    irq_table[IRQC_S_EXT]            = handle_other;
-    irq_table[IRQC_M_EXT]            = handle_other;
+    irq_table[IRQC_S_EXT]            = handle_irq_ext;
+    irq_table[IRQC_M_EXT]            = handle_irq_ext;
     /* TODO: [p2-task3] set up the entrypoint of exceptions  */ 
     setup_exception();
 }
