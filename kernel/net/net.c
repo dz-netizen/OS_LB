@@ -6,7 +6,7 @@
 #include <os/smp.h>
 #include <os/irq.h>
 #include <e1000.h>
-
+#include <printk.h>
 static LIST_HEAD(send_block_queue);
 static LIST_HEAD(recv_block_queue);
 
@@ -14,6 +14,7 @@ int do_net_send(void *txpacket, int length)
 {
     int trans_len;
     while (1) {
+        printl("length = %d\n", length);
         trans_len = e1000_transmit(txpacket, length);
         if (trans_len == 0) {
             /* Transmit ring full: enable TXQE interrupt and block */
@@ -81,26 +82,3 @@ void net_handle_irq(void)
     }
 }
 
-/* Called by scheduler to unblock network blocked PCBs when resources appear */
-void net_check_queues(void)
-{
-    /* TX: if there are blocked senders and TX descriptors free, wake them */
-    if (send_block_queue.next != &send_block_queue) {
-        int tx_free = e1000_tx_avail();
-        while (tx_free > 0 && send_block_queue.next != &send_block_queue) {
-            list_node_t *node = send_block_queue.next;
-            do_unblock(node);
-            tx_free--;
-        }
-    }
-
-    /* RX: if there are blocked receivers and RX descriptors have data, wake them */
-    if (recv_block_queue.next != &recv_block_queue) {
-        int rx_ready = e1000_rx_avail();
-        while (rx_ready > 0 && recv_block_queue.next != &recv_block_queue) {
-            list_node_t *node = recv_block_queue.next;
-            do_unblock(node);
-            rx_ready--;
-        }
-    }
-}

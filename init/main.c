@@ -20,6 +20,7 @@
 #include <csr.h>
 #include <type.h>
 #include <os/net.h>
+#include <plic.h>
 
 int version = 2; // version must between 0 and 9
 
@@ -284,9 +285,9 @@ if(cur_cpu_id == 0){
     init_exception();
     printk("> [INIT] Interrupt processing initialization succeeded.\n");
 
-    // // TODO: [p5-task4] Init plic
-    // plic_init(plic_addr, nr_irqs);
-    // printk("> [INIT] PLIC initialized successfully. addr = 0x%lx, nr_irqs=0x%x\n", plic_addr, nr_irqs);
+    // // Init plic so external interrupts (e.g. E1000) are delivered
+    plic_init(plic_addr, nr_irqs);
+    printk("> [INIT] PLIC initialized successfully. addr = 0x%lx, nr_irqs=0x%x\n", plic_addr, nr_irqs);
 
     // Init network device
     e1000_init();
@@ -324,6 +325,7 @@ if(cur_cpu_id == 0){
     }
     
     setup_exception();
+
 
     bios_set_timer(get_ticks()+TIMER_INTERVAL);
      if(cpu_id == 0)

@@ -25,7 +25,7 @@ void interrupt_helper(regs_context_t *regs, uint64_t stval, uint64_t scause)
     cpu_id =  get_current_cpu_id();
     uint64_t scause_interrupt = scause & SCAUSE_IRQ_FLAG;
     uint64_t scause_exception_code = scause & ~SCAUSE_IRQ_FLAG;
-    
+
     if(scause_interrupt){
         irq_table[scause_exception_code](regs, stval, scause);
     }else{
@@ -36,7 +36,7 @@ void interrupt_helper(regs_context_t *regs, uint64_t stval, uint64_t scause)
 void handle_irq_timer(regs_context_t *regs, uint64_t stval, uint64_t scause)
 {
     // TODO: [p2-task4] clock interrupt handler.
-    // Note: use bios_set_timer to reset the timer and remember to reschedule
+    // Note: use bios_set_timer to reset the timer and remember to reschedule   
     check_sleeping();
     bios_set_timer(get_ticks()+TIMER_INTERVAL);
     do_scheduler();
@@ -48,6 +48,7 @@ void handle_irq_ext(regs_context_t *regs, uint64_t stval, uint64_t scause)
     uint32_t hwirq;
     while ((hwirq = plic_claim()) != 0) {
         if (hwirq == PLIC_E1000_QEMU_IRQ || hwirq == PLIC_E1000_PYNQ_IRQ) {
+
             net_handle_irq();
         }else{
             handle_other(regs, stval, scause);
