@@ -153,15 +153,10 @@ int main(void)
         // TODO [P3-task1]: ps, exec, kill, clear   
 
         /************************************************************/
-<<<<<<< HEAD
-        /* Do not touch this comment. Reserved for future projects. */
-        /************************************************************/     
-=======
         // TODO [P6-task1]: mkfs, statfs, cd, mkdir, rmdir, ls
 
         // TODO [P6-task2]: touch, cat, ln, ls -l, rm
         /************************************************************/
->>>>>>> add1259f1add5fa22da3cf3f7fe7cc55ca3c7a9c
     }
 
     return 0;

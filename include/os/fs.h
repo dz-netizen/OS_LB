@@ -7,18 +7,45 @@
 #define SUPERBLOCK_MAGIC 0xDF4C4459
 #define NUM_FDESCS 16
 
+#define DATA_PTR_NUM 13
+#define DENTRY_NAME_SIZE 124
+#define FS_SIZE (1ul << 29)
+#define DISK_BLOCK_SIZE (1ul << 12)
+#define SECTOR_SIZE 512
+#define BLOCK_MAP_SIZE 0x6000
+#define INODE_MAP_SIZE 0x4000
+
 /* data structures of file system */
 typedef struct superblock {
     // TODO [P6-task1]: Implement the data structure of superblock
+	uint64_t magic_number;
+	uint32_t block_map_offset, block_map_size;
+	uint32_t inode_map_offset, inode_map_size;
+	uint32_t inode_offset, inode_size;
+	uint32_t data_offset, data_size;
+	uint32_t size;
+
 } superblock_t;
 
 typedef struct dentry {
     // TODO [P6-task1]: Implement the data structure of directory entry
+	uint32_t inum;
+	char name[DENTRY_NAME_SIZE];
 } dentry_t;
+
 
 typedef struct inode { 
     // TODO [P6-task1]: Implement the data structure of inode
+	uint16_t mode;
+	uint16_t link_num;
+	uint32_t size;
+	uint32_t inum;
+	uint32_t data_ptr[DATA_PTR_NUM];
 } inode_t;
+
+typedef struct axis {
+	uint32_t axis[4];
+} axis_t;
 
 typedef struct fdesc {
     // TODO [P6-task2]: Implement the data structure of file descriptor
@@ -35,7 +62,7 @@ typedef struct fdesc {
 #define SEEK_END 2
 
 /* fs function declarations */
-extern int do_mkfs(void);
+extern int do_mkfs(int force_flag);
 extern int do_statfs(void);
 extern int do_cd(char *path);
 extern int do_mkdir(char *path);
@@ -48,5 +75,6 @@ extern int do_close(int fd);
 extern int do_ln(char *src_path, char *dst_path);
 extern int do_rm(char *path);
 extern int do_lseek(int fd, int offset, int whence);
+
 
 #endif
