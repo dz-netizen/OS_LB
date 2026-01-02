@@ -63,6 +63,7 @@ int main(void)
     sys_move_cursor(0, SHELL_BEGIN);
     printf("------------------- COMMAND -------------------\n");
     printf("> root@UCAS_OS: ");
+    sys_reflush();
     int pos = 0;
     int  input_finish;
     char ch;
@@ -80,7 +81,9 @@ int main(void)
             buffer[--pos] = '\0';
         }
         else if(ch=='\n'||ch == '\r'){
-            sys_write_ch(ch);
+            // Some environments send '\r' for Enter; echo a real newline
+            // to avoid prompt/output staying on the same line.
+            sys_write_ch('\n');
             sys_reflush();
             buffer[pos] = '\0';
             input_finish = 1;
@@ -138,11 +141,45 @@ int main(void)
             sys_move_cursor(0,SHELL_BEGIN);
             printf("========================== COMMAND =========================\n ");
         }
+        else if(strcmp("mkfs", argv[0]) == 0 && argc == 1){
+            sys_mkfs();
+        }
+        else if(strcmp("statfs", argv[0]) == 0 && argc == 1){
+            sys_statfs();
+        }
+        else if(strcmp("cd", argv[0]) == 0 && argc == 2){
+            sys_cd(argv[1]);
+        }
+        else if(strcmp("mkdir", argv[0]) == 0 && argc == 2){
+            sys_mkdir(argv[1]);
+        }
+        else if(strcmp("rmdir", argv[0]) == 0 && argc == 2){
+            sys_rmdir(argv[1]);
+        }
+        else if(strcmp("ls", argv[0]) == 0){
+            if(argc == 1){
+                sys_ls("", 0);
+            }
+            else if(argc == 2){
+                if(strcmp(argv[1], "-l") == 0){
+                    sys_ls("", 1);
+                }else{
+                    sys_ls(argv[1], 0);
+                }
+            }
+            else if(argc == 3 && strcmp(argv[1], "-l") == 0){
+                sys_ls(argv[2], 1);
+            }
+            else{
+                printf("\n Error: usage: ls [-l] [path] \n ");
+            }
+        }
         else{
             printf("\n Error: Unkown command %s \n ",argv[0]);
         }
 
-        printf("> root@UCAS_OS:");
+        printf("> root@UCAS_OS: ");
+        sys_reflush();
         /************************************************************/
         /* Do not touch this comment. Reserved for future projects. */
         /************************************************************/    
@@ -162,9 +199,8 @@ int main(void)
     return 0;
 }
 int parse_arguments(char* buffer){
-    int i;
-    int argc=0;
-    for(i=0;i<ARG_MAX_NUM;i++){
+    int argc = 0;
+    for(int i = 0; i < ARG_MAX_NUM; i++){
         argv[i][0] = '\0';
     }
     while(1){
@@ -172,15 +208,15 @@ int parse_arguments(char* buffer){
 
         if(*buffer == '\0') break;
 
-        if(argc > ARG_MAX_NUM) break;
+        if(argc >= ARG_MAX_NUM) break;
 
         int j = 0;
-        while(*buffer!='\0' && j < ARG_MAX_LEN -1  && !isspace(*buffer)){
+        while(*buffer != '\0' && j < ARG_MAX_LEN - 1 && !isspace(*buffer)){
             argv[argc][j++] = *buffer;
             buffer++;
         }
         argv[argc][j] = '\0';
-        argc ++;
+        argc++;
     }
     return argc;
 }

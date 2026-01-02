@@ -83,9 +83,9 @@ static void init_task_info(void)
     unsigned short kernel_sectors = *(unsigned short*)0xffffffc0502001fc;
     unsigned int app_info_block_id =info_phyaddr/512;  // app-info 起始块
     unsigned int num_blocks = NBYTES2SEC(info_phyaddr+info_size)-app_info_block_id;                          
-	uint8_t buffer[num_blocks * SECTOR_SIZE];
+    uint8_t buffer[num_blocks * SECTOR_SIZE] __attribute__((aligned(16)));
 
-    bios_sd_read((uint64_t)buffer, num_blocks, app_info_block_id);
+    bios_sd_read((unsigned)kva2pa((uintptr_t)buffer), num_blocks, app_info_block_id);
     
 	uint8_t *tmp = (uint8_t *)((uint64_t)buffer + info_phyaddr - app_info_block_id * SECTOR_SIZE);
     memcpy((uint8_t *)tasks, tmp, info_size);
@@ -331,9 +331,9 @@ if(cur_cpu_id == 0){
     // cancel temple map 
     cancel_tmp_map();
 
-    do_exec("shell", 0, NULL);
-    
     do_mkfs(0);
+
+    do_exec("shell", 0, NULL);
 
 }
     else{
