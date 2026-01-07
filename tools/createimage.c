@@ -15,7 +15,9 @@
 #define APP_INFO_ADDR_LOC (BOOT_LOADER_SIG_OFFSET - 10)
 #define SWAP_START 0x1e0
 #define SWAP_SIZE 1000
-#define FS_SIZE 1000
+// FS partition size in sectors; must match kernel's FS_SIZE(bytes) / SECTOR_SIZE.
+// 1GiB filesystem partition.
+#define FS_SIZE (1024 * 1024 * 1024 / SECTOR_SIZE)
 
 #define BOOT_LOADER_SIG_1 0x55
 #define BOOT_LOADER_SIG_2 0xaa
@@ -175,8 +177,8 @@ static void create_image(int nfiles, char *files[])
     fwrite(&offset, 4, 1, img);
     phyaddr += tasknum*sizeof(task_info_t);
     fseek(img, phyaddr, SEEK_SET);
-    write_padding(img, &phyaddr, (offset+SWAP_SIZE + FS_SIZE) * SECTOR_SIZE);   
-    
+    // write_padding(img, &phyaddr, (offset+SWAP_SIZE + FS_SIZE) * SECTOR_SIZE);   
+    write_padding(img, &phyaddr, (offset+SWAP_SIZE) * SECTOR_SIZE);       
     fclose(img);
 }
 

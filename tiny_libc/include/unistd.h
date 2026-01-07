@@ -68,12 +68,14 @@ int sys_net_send(void *txpacket, int length);
 int sys_net_recv(void *rxbuffer, int pkt_num, int *pkt_lens);
 
 /* file system operations */
-int sys_mkfs(void);
+int sys_mkfs(int force);
 int sys_statfs(void);
 int sys_cd(char *path);
 int sys_mkdir(char *path);
 int sys_rmdir(char *path);
 int sys_ls(char *path, int option);
+int sys_touch(char *path);
+int sys_cat(char *path);
 int sys_open(char *path, int mode);
 int sys_read(int fd, char *buff, int length);
 int sys_write(int fd, char *buff, int length);

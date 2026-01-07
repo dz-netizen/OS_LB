@@ -141,8 +141,16 @@ int main(void)
             sys_move_cursor(0,SHELL_BEGIN);
             printf("========================== COMMAND =========================\n ");
         }
-        else if(strcmp("mkfs", argv[0]) == 0 && argc == 1){
-            sys_mkfs();
+        else if(strcmp("mkfs", argv[0]) == 0){
+            if(argc == 1){
+                sys_mkfs(0);
+            }
+            else if(argc == 2 && strcmp(argv[1], "-force") == 0){
+                sys_mkfs(1);
+            }
+            else{
+                printf("\n Error: usage: mkfs [-force] \n ");
+            }
         }
         else if(strcmp("statfs", argv[0]) == 0 && argc == 1){
             sys_statfs();
@@ -173,6 +181,18 @@ int main(void)
             else{
                 printf("\n Error: usage: ls [-l] [path] \n ");
             }
+        }
+        else if(strcmp("touch", argv[0]) == 0 && argc == 2){
+            sys_touch(argv[1]);
+        }
+        else if(strcmp("cat", argv[0]) == 0 && argc == 2){
+            sys_cat(argv[1]);
+        }
+        else if(strcmp("ln", argv[0]) == 0 && argc == 3){
+            sys_ln(argv[1], argv[2]);
+        }
+        else if(strcmp("rm", argv[0]) == 0 && argc == 2){
+            sys_rm(argv[1]);
         }
         else{
             printf("\n Error: Unkown command %s \n ",argv[0]);

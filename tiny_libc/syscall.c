@@ -283,10 +283,10 @@ int sys_net_recv(void *rxbuffer, int pkt_num, int *pkt_lens)
     return invoke_syscall(SYSCALL_NET_RECV, (long)rxbuffer, (long)pkt_num, (long)pkt_lens, IGNORE, IGNORE);
 }
 
-int sys_mkfs()
+int sys_mkfs(int force)
 {
     // TODO [P6-task1]: Implement sys_mkfs
-    return invoke_syscall(SYSCALL_FS_MKFS, IGNORE, IGNORE, IGNORE, IGNORE, IGNORE);  // sys_mkfs succeeds
+	return invoke_syscall(SYSCALL_FS_MKFS, (long)force, IGNORE, IGNORE, IGNORE, IGNORE);
 }
 
 int sys_statfs(void)
@@ -319,6 +319,16 @@ int sys_ls(char *path, int option)
     // TODO [P6-task1]: Implement sys_ls
     // Note: argument 'option' serves for 'ls -l' in A-core
     return invoke_syscall(SYSCALL_FS_LS, (long)path, (long)option, IGNORE, IGNORE, IGNORE);
+}
+
+int sys_touch(char *path)
+{
+    return invoke_syscall(SYSCALL_FS_TOUCH, (long)path, IGNORE, IGNORE, IGNORE, IGNORE);
+}
+
+int sys_cat(char *path)
+{
+    return invoke_syscall(SYSCALL_FS_CAT, (long)path, IGNORE, IGNORE, IGNORE, IGNORE);
 }
 
 int sys_open(char *path, int mode)

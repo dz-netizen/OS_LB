@@ -6,7 +6,7 @@ static char buff[64];
 
 int main(void)
 {
-    int fd = sys_open("1.txt", O_RDWR);
+    int fd = sys_open("dir1/2.txt", O_RDWR);
 
     // write 'hello world!' * 10
     for (int i = 0; i < 10; i++)
